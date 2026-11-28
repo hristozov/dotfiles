@@ -25,6 +25,24 @@ opt.mouse = "a"
 opt.clipboard = "unnamedplus"
 opt.spelllang = { "en", "bg" } -- used whenever spell is on
 
+-- Completion: built-in autocomplete menu as you type (buffer words; LSP is
+-- added per buffer on LspAttach). Ctrl-y accepts, Ctrl-e dismisses.
+opt.autocomplete = true
+opt.complete = ".^5,w^5,b^5,u^5"
+opt.completeopt = { "menuone", "noselect", "popup", "fuzzy" }
+
+-- Tab/S-Tab: move through the menu when open, else jump in an active snippet
+vim.keymap.set({ "i", "s" }, "<Tab>", function()
+  if vim.fn.pumvisible() == 1 then return "<C-n>" end
+  if vim.snippet.active({ direction = 1 }) then return "<Cmd>lua vim.snippet.jump(1)<CR>" end
+  return "<Tab>"
+end, { expr = true, desc = "Next completion / snippet field" })
+vim.keymap.set({ "i", "s" }, "<S-Tab>", function()
+  if vim.fn.pumvisible() == 1 then return "<C-p>" end
+  if vim.snippet.active({ direction = -1 }) then return "<Cmd>lua vim.snippet.jump(-1)<CR>" end
+  return "<S-Tab>"
+end, { expr = true, desc = "Previous completion / snippet field" })
+
 -- Search
 opt.ignorecase = true
 opt.smartcase = true
@@ -135,6 +153,17 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("grr", fzf.lsp_references, "References")
     map("gD", vim.lsp.buf.declaration, "Go to declaration")
     map("<leader>f", function() vim.lsp.buf.format({ async = true }) end, "Format buffer")
+
+    -- Feed LSP items into the autocomplete menu (via omnifunc, "o" source);
+    -- enable() adds snippet expansion and auto-imports on accept
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client:supports_method("textDocument/completion") then
+      vim.lsp.completion.enable(true, client.id, args.buf)
+      local cpt = vim.bo[args.buf].complete
+      if not vim.tbl_contains(vim.split(cpt, ","), "o") then
+        vim.bo[args.buf].complete = "o," .. cpt
+      end
+    end
     vim.diagnostic.config({ virtual_text = true })
   end,
 })
