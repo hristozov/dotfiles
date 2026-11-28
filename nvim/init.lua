@@ -73,6 +73,22 @@ vim.g.netrw_liststyle = 3 -- tree view
 vim.g.netrw_banner = 0
 vim.g.netrw_winsize = 25 -- sidebar width (%) for :Lex / :Vex
 
+-- `nvim <dir>`: cd into it and show it as a :Lex sidebar next to an empty
+-- buffer, instead of netrw taking over the whole window
+vim.api.nvim_create_autocmd("VimEnter", {
+  group = augroup,
+  callback = function()
+    local dir = vim.fn.argv(0)
+    if vim.fn.argc() ~= 1 or vim.fn.isdirectory(dir) == 0 then return end
+    local dirbuf = vim.api.nvim_get_current_buf()
+    vim.cmd.cd(vim.fn.fnameescape(dir))
+    vim.cmd("%argdelete")
+    vim.cmd.enew()
+    pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
+    vim.cmd("Lexplore")
+  end,
+})
+
 -- Plugins (built-in vim.pack; versions pinned in nvim-pack-lock.json)
 vim.pack.add({ "https://github.com/ibhagwan/fzf-lua" })
 
