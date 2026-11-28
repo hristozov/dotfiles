@@ -86,13 +86,22 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
--- File browser (built-in netrw)
-vim.g.netrw_liststyle = 3 -- tree view
-vim.g.netrw_banner = 0
-vim.g.netrw_winsize = 25 -- sidebar width (%) for :Lex / :Vex
+-- File browser: nvim-tree sidebar that follows the current file (netrw can't
+-- reveal a file in its tree). Netrw is disabled so it doesn't compete.
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
 
--- `nvim <dir>`: cd into it and show it as a :Lex sidebar next to an empty
--- buffer, instead of netrw taking over the whole window
+vim.pack.add({ "https://github.com/nvim-tree/nvim-tree.lua" })
+require("nvim-tree").setup({
+  update_focused_file = { enable = true }, -- expand to and select current file
+  hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
+  view = { width = 30 },
+})
+local tree = require("nvim-tree.api").tree
+vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
+
+-- `nvim <dir>`: cd into it and show the tree as a sidebar next to an empty
+-- buffer, instead of a directory listing taking over the whole window
 vim.api.nvim_create_autocmd("VimEnter", {
   group = augroup,
   callback = function()
@@ -103,7 +112,7 @@ vim.api.nvim_create_autocmd("VimEnter", {
     vim.cmd("%argdelete")
     vim.cmd.enew()
     pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
-    vim.cmd("Lexplore")
+    tree.open()
   end,
 })
 
