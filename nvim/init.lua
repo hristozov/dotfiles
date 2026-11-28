@@ -117,6 +117,14 @@ vim.lsp.config("rust_analyzer", {
 })
 vim.lsp.enable("rust_analyzer")
 
+-- npm install -g typescript typescript-language-server
+vim.lsp.config("ts_ls", {
+  cmd = { "typescript-language-server", "--stdio" },
+  filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
+  root_markers = { "tsconfig.json", "jsconfig.json", "package.json", ".git" },
+})
+vim.lsp.enable("ts_ls")
+
 vim.api.nvim_create_autocmd("LspAttach", {
   group = augroup,
   callback = function(args)
