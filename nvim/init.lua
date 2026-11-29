@@ -194,6 +194,36 @@ vim.keymap.set("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols in 
 vim.keymap.set("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Symbols in workspace" })
 vim.keymap.set("n", "<leader>d", fzf.diagnostics_workspace, { desc = "Diagnostics" })
 
+-- gitsigns.nvim: added/changed/deleted lines in the sign column, compared with
+-- the index (so staged lines lose their sign). Maps are buffer-local, only in
+-- files inside a git repo. The README's <leader>t… toggles are left out: they
+-- would make <leader>t (file tree) wait for a second key.
+vim.pack.add({ "https://github.com/lewis6991/gitsigns.nvim" })
+local gitsigns = require("gitsigns")
+gitsigns.setup({
+  on_attach = function(buf)
+    local map = function(mode, lhs, rhs, desc)
+      vim.keymap.set(mode, lhs, rhs, { buffer = buf, desc = desc })
+    end
+    -- ]c/[c keep their built-in meaning in diff mode
+    map("n", "]c", function()
+      if vim.wo.diff then vim.cmd.normal({ "]c", bang = true }) else gitsigns.nav_hunk("next") end
+    end, "Next git hunk")
+    map("n", "[c", function()
+      if vim.wo.diff then vim.cmd.normal({ "[c", bang = true }) else gitsigns.nav_hunk("prev") end
+    end, "Previous git hunk")
+    map("n", "<leader>hs", gitsigns.stage_hunk, "Stage hunk (again: unstage)")
+    map("n", "<leader>hr", gitsigns.reset_hunk, "Reset hunk")
+    map("v", "<leader>hs", function() gitsigns.stage_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Stage lines")
+    map("v", "<leader>hr", function() gitsigns.reset_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Reset lines")
+    map("n", "<leader>hp", gitsigns.preview_hunk_inline, "Preview hunk")
+    map("n", "<leader>hb", function() gitsigns.blame_line({ full = true }) end, "Blame line")
+    map("n", "<leader>hd", gitsigns.diffthis, "Diff against index")
+    map("n", "<leader>hq", function() gitsigns.setqflist("all") end, "All hunks → quickfix")
+    map({ "o", "x" }, "ih", gitsigns.select_hunk, "Hunk text object")
+  end,
+})
+
 -- snacks.nvim, image module only: ```mermaid blocks, LaTeX math and image
 -- links drawn inline in markdown, and image files opened as images. Uses the
 -- Kitty graphics protocol (Ghostty, not VimR); needs mmdc (mermaid-cli) and
