@@ -35,6 +35,7 @@ alias tact='tmux -CC attach -t'
 alias tn='tmux new -s'
 alias tnc='tmux -CC new -s'
 alias v='vim'
+alias vr='vimr'
 alias wgc='wget -c'
 alias y='yarn'
 
