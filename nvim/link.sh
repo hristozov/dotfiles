@@ -31,3 +31,13 @@ if [[ ! -f "$BG_SPELL" ]]; then
   curl -fsSL -o "$BG_SPELL" https://ftp.nluug.nl/pub/vim/runtime/spell/bg.utf-8.spl
   echo "Downloaded $BG_SPELL"
 fi
+
+# External tools the config uses; warn (don't fail) so broken features show up
+check_tool() {
+  local cmd="$1" why="$2" install="$3"
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "WARNING: $cmd not found on PATH: $why won't work ($install)" >&2
+  fi
+}
+check_tool mmdc "Mermaid diagrams in markdown (snacks.image)" "npm install -g @mermaid-js/mermaid-cli"
+check_tool magick "images in markdown (snacks.image)" "brew install imagemagick"

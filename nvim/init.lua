@@ -172,6 +172,23 @@ vim.keymap.set("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols in 
 vim.keymap.set("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Symbols in workspace" })
 vim.keymap.set("n", "<leader>d", fzf.diagnostics_workspace, { desc = "Diagnostics" })
 
+-- snacks.nvim, image module only: ```mermaid blocks, LaTeX math and image
+-- links drawn inline in markdown, and image files opened as images. Uses the
+-- Kitty graphics protocol (Ghostty, not VimR); needs mmdc (mermaid-cli) and
+-- magick (ImageMagick), which nvim/link.sh checks for.
+vim.pack.add({ "https://github.com/folke/snacks.nvim" })
+require("snacks").setup({ image = { enabled = true } })
+
+-- render-markdown.nvim: styles markdown in the buffer (headings, tables, code
+-- blocks, lists, checkboxes) in normal mode; the cursor line and insert mode
+-- show the raw text. `:RenderMarkdown toggle` switches it off/on.
+vim.pack.add({ "https://github.com/MeanderingProgrammer/render-markdown.nvim" })
+require("render-markdown").setup({
+  -- Default "hide" conceals the closing ``` line, which is where snacks hangs
+  -- the Mermaid image, so the diagram disappeared; "thin" draws it as a line
+  code = { border = "thin" },
+})
+
 -- LSP (built-in client; servers must be on PATH)
 vim.lsp.config("rust_analyzer", {
   cmd = { "rust-analyzer" },
