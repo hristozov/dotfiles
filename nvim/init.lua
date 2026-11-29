@@ -241,6 +241,25 @@ require("render-markdown").setup({
   code = { border = "thin" },
 })
 
+-- peek.nvim: live markdown preview (GitHub style, Mermaid) in the default
+-- browser; <leader>mp toggles it. Needs deno (nvim/link.sh checks). Its web
+-- part must be built after install/update; vim.pack has no build hook, so do
+-- it on PackChanged (defined before vim.pack.add so the first install sees it).
+vim.api.nvim_create_autocmd("PackChanged", {
+  callback = function(ev)
+    local d = ev.data
+    if d.spec.name == "peek.nvim" and (d.kind == "install" or d.kind == "update") then
+      vim.system({ "deno", "task", "--quiet", "build:fast" }, { cwd = d.path }):wait()
+    end
+  end,
+})
+vim.pack.add({ "https://github.com/toppair/peek.nvim" })
+require("peek").setup({ app = "browser" })
+vim.keymap.set("n", "<leader>mp", function()
+  local peek = require("peek")
+  if peek.is_open() then peek.close() else peek.open() end
+end, { desc = "Markdown preview in browser (toggle)" })
+
 -- LSP (built-in client; servers must be on PATH)
 vim.lsp.config("rust_analyzer", {
   cmd = { "rust-analyzer" },
