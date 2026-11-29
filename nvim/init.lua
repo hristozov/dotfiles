@@ -110,7 +110,12 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
 
-vim.pack.add({ "https://github.com/nvim-tree/nvim-tree.lua" })
+-- nvim-web-devicons: per-filetype icons in the tree and fzf-lua (needs a Nerd
+-- Font; Ghostty has the symbols built in, VimR needs one set as its font)
+vim.pack.add({
+  "https://github.com/nvim-tree/nvim-web-devicons",
+  "https://github.com/nvim-tree/nvim-tree.lua",
+})
 require("nvim-tree").setup({
   update_focused_file = { enable = true }, -- expand to and select current file
   hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
@@ -141,19 +146,36 @@ vim.api.nvim_create_autocmd("QuitPre", {
   end,
 })
 
--- `nvim <dir>`: cd into it and show the tree as a sidebar next to an empty
--- buffer, instead of a directory listing taking over the whole window
+-- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
+-- replace the directory buffer with an empty one and show the tree rooted
+-- there as a sidebar, instead of a directory listing taking over the window
+local function open_dir(dir, dirbuf)
+  dir = vim.fn.fnamemodify(dir, ":p")
+  vim.cmd.cd(vim.fn.fnameescape(dir))
+  vim.cmd.enew()
+  pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
+  tree.open()
+  tree.change_root(dir) -- open() ignores the path if the tree is already open
+end
+
 vim.api.nvim_create_autocmd("VimEnter", {
   group = augroup,
   callback = function()
     local dir = vim.fn.argv(0)
     if vim.fn.argc() ~= 1 or vim.fn.isdirectory(dir) == 0 then return end
-    local dirbuf = vim.api.nvim_get_current_buf()
-    vim.cmd.cd(vim.fn.fnameescape(dir))
     vim.cmd("%argdelete")
-    vim.cmd.enew()
-    pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
-    tree.open()
+    open_dir(dir, vim.api.nvim_get_current_buf())
+  end,
+})
+
+-- After startup (VimR opens `vimr <dir>` this way, not as an argument)
+vim.api.nvim_create_autocmd("BufEnter", {
+  group = augroup,
+  callback = function(args)
+    if vim.v.vim_did_enter == 0 then return end
+    local dir = vim.api.nvim_buf_get_name(args.buf)
+    if dir == "" or vim.fn.isdirectory(dir) == 0 then return end
+    vim.schedule(function() open_dir(dir, args.buf) end)
   end,
 })
 
