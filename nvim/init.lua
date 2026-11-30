@@ -272,6 +272,22 @@ vim.lsp.config("pyright", {
   cmd = { "pyright-langserver", "--stdio" },
   filetypes = { "python" },
   root_markers = { "pyrightconfig.json", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", ".git" },
+  -- Create settings before the client starts so before_init updates the table
+  -- Neovim sends to the server.
+  settings = { python = {} },
+  before_init = function(_, config)
+    if not config.root_dir then return end
+    -- Prefer a project environment without requiring shell activation.
+    for _, name in ipairs({ ".venv", "venv" }) do
+      local python = vim.fs.joinpath(config.root_dir, name, "bin", "python")
+      if vim.fn.executable(python) == 1 then
+        config.settings = config.settings or {}
+        config.settings.python = config.settings.python or {}
+        config.settings.python.pythonPath = python
+        return
+      end
+    end
+  end,
 })
 vim.lsp.enable("pyright")
 
