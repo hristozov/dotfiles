@@ -117,6 +117,8 @@ vim.pack.add({
   "https://github.com/nvim-tree/nvim-tree.lua",
 })
 require("nvim-tree").setup({
+  sync_root_with_cwd = true,
+  respect_buf_cwd = true,
   update_focused_file = { enable = true }, -- expand to and select current file
   hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
   view = { width = 30 },
