@@ -211,6 +211,7 @@ vim.keymap.set("n", "<leader>r", fzf.resume, { desc = "Resume last picker" })
 vim.keymap.set("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols in file" })
 vim.keymap.set("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Symbols in workspace" })
 vim.keymap.set("n", "<leader>d", fzf.diagnostics_workspace, { desc = "Diagnostics" })
+vim.keymap.set("n", "<leader>gh", fzf.git_bcommits, { desc = "Current file git history" })
 
 -- gitsigns.nvim: added/changed/deleted lines in the sign column, compared with
 -- the index (so staged lines lose their sign). Maps are buffer-local, only in
@@ -235,7 +236,7 @@ gitsigns.setup({
     map("v", "<leader>hs", function() gitsigns.stage_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Stage lines")
     map("v", "<leader>hr", function() gitsigns.reset_hunk({ vim.fn.line("."), vim.fn.line("v") }) end, "Reset lines")
     map("n", "<leader>hp", gitsigns.preview_hunk_inline, "Preview hunk")
-    map("n", "<leader>hb", function() gitsigns.blame_line({ full = true }) end, "Blame line")
+    map("n", "<leader>gb", function() gitsigns.blame_line({ full = true }) end, "Blame line")
     map("n", "<leader>hd", gitsigns.diffthis, "Diff against index")
     map("n", "<leader>hq", function() gitsigns.setqflist("all") end, "All hunks → quickfix")
     map({ "o", "x" }, "ih", gitsigns.select_hunk, "Hunk text object")
