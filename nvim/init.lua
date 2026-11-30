@@ -122,6 +122,9 @@ require("nvim-tree").setup({
   update_focused_file = { enable = true }, -- expand to and select current file
   hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
   view = { width = 30 },
+  actions = {
+    open_file = { resize_window = false },
+  },
 })
 local tree = require("nvim-tree.api").tree
 vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
