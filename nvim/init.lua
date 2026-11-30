@@ -124,27 +124,11 @@ require("nvim-tree").setup({
 local tree = require("nvim-tree.api").tree
 vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
 
--- `:q` in the last file window of a tab also closes the tree, so quitting
--- doesn't leave the tree alone on screen. Skipped for unsaved buffers so a
--- refused `:q` doesn't close the tree.
-vim.api.nvim_create_autocmd("QuitPre", {
-  group = augroup,
-  callback = function()
-    if vim.bo.modified then return end
-    local tree_wins, others = {}, 0
-    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      local buf = vim.api.nvim_win_get_buf(win)
-      if vim.bo[buf].filetype == "NvimTree" then
-        table.insert(tree_wins, win)
-      elseif vim.api.nvim_win_get_config(win).relative == "" then
-        others = others + 1
-      end
-    end
-    if others == 1 then
-      for _, win in ipairs(tree_wins) do pcall(vim.api.nvim_win_close, win, true) end
-    end
-  end,
-})
+-- Quit the whole editor from any window, including the tree. Use an exact
+-- command-line abbreviation so search text and longer commands are untouched.
+-- Neovim still checks unsaved buffers; :q! expands to :qa! to discard changes.
+vim.cmd([[cnoreabbrev <expr> q getcmdtype() == ':' && getcmdline() ==# 'q' ? 'qa' : 'q']])
+vim.cmd([[cnoreabbrev <expr> quit getcmdtype() == ':' && getcmdline() ==# 'quit' ? 'qall' : 'quit']])
 
 -- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
 -- replace the directory buffer with an empty one and show the tree rooted
