@@ -267,6 +267,14 @@ vim.lsp.config("ts_ls", {
 })
 vim.lsp.enable("ts_ls")
 
+-- npm install -g pyright
+vim.lsp.config("pyright", {
+  cmd = { "pyright-langserver", "--stdio" },
+  filetypes = { "python" },
+  root_markers = { "pyrightconfig.json", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", ".git" },
+})
+vim.lsp.enable("pyright")
+
 vim.api.nvim_create_autocmd("LspAttach", {
   group = augroup,
   callback = function(args)
