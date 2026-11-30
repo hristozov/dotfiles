@@ -116,12 +116,41 @@ vim.pack.add({
   "https://github.com/nvim-tree/nvim-web-devicons",
   "https://github.com/nvim-tree/nvim-tree.lua",
 })
+-- Remember manual tree resizing across restarts, even if the tree is closed
+-- before quitting. Keep 30 columns as the default until a width is saved.
+local tree_width_file = vim.fn.stdpath("state") .. "/nvim-tree-width"
+local tree_width = 30
+local width_ok, saved_width = pcall(vim.fn.readfile, tree_width_file)
+if width_ok then
+  local width = tonumber(saved_width[1])
+  if width and width > 0 and width == math.floor(width) then tree_width = width end
+end
+
+local function remember_tree_width()
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if vim.bo[buf].filetype == "NvimTree" then
+      tree_width = vim.api.nvim_win_get_width(win)
+      return
+    end
+  end
+end
+
+vim.api.nvim_create_autocmd("WinResized", { callback = remember_tree_width })
+vim.api.nvim_create_autocmd("VimLeavePre", {
+  callback = function()
+    remember_tree_width()
+    vim.fn.mkdir(vim.fn.fnamemodify(tree_width_file, ":h"), "p")
+    vim.fn.writefile({ tostring(tree_width) }, tree_width_file)
+  end,
+})
+
 require("nvim-tree").setup({
   sync_root_with_cwd = true,
   respect_buf_cwd = true,
   update_focused_file = { enable = true }, -- expand to and select current file
   hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
-  view = { width = 30 },
+  view = { width = function() return tree_width end },
   actions = {
     open_file = { resize_window = false },
   },
