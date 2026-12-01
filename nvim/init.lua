@@ -133,15 +133,6 @@ vim.api.nvim_create_autocmd("FileType", {
 
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
-  pattern = { "json", "jsonc" },
-  callback = function()
-    vim.opt_local.foldmethod = "indent"
-    vim.opt_local.foldlevel = 99 -- start expanded; use zc/zo/za to fold
-  end,
-})
-
-vim.api.nvim_create_autocmd("FileType", {
-  group = augroup,
   pattern = { "markdown", "text" },
   callback = function()
     vim.opt_local.spell = true
@@ -409,6 +400,25 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end
     vim.diagnostic.config({ virtual_text = true })
   end,
+})
+
+-- Folding in every file: by indent, or by the language server's folding
+-- ranges (functions, classes, imports, comments) once one that supports them
+-- attaches. Starts fully open; za/zc/zo/zM/zR to fold.
+opt.foldmethod = "indent"
+opt.foldlevel = 99
+
+local function use_lsp_folds(buf)
+  if #vim.lsp.get_clients({ bufnr = buf, method = "textDocument/foldingRange" }) == 0 then return end
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    vim.wo[win][0].foldmethod = "expr"
+    vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
+    vim.wo[win][0].foldtext = "v:lua.vim.lsp.foldtext()"
+  end
+end
+vim.api.nvim_create_autocmd({ "LspAttach", "BufWinEnter" }, {
+  group = augroup,
+  callback = function(args) use_lsp_folds(args.buf) end,
 })
 
 -- Briefly highlight yanked text
