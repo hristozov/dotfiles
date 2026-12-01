@@ -133,6 +133,15 @@ vim.api.nvim_create_autocmd("FileType", {
 
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
+  pattern = { "json", "jsonc" },
+  callback = function()
+    vim.opt_local.foldmethod = "indent"
+    vim.opt_local.foldlevel = 99 -- start expanded; use zc/zo/za to fold
+  end,
+})
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = augroup,
   pattern = { "markdown", "text" },
   callback = function()
     vim.opt_local.spell = true
