@@ -22,7 +22,7 @@ if _G.user_theme_timer then
   _G.user_theme_timer = nil
 end
 local function set_system_theme(dark)
-  local theme = dark and "evening" or "delek"
+  local theme = dark and "evening" or "morning"
   if vim.g.colors_name ~= theme then vim.cmd.colorscheme(theme) end
 end
 if vim.uv.os_uname().sysname == "Darwin" then
