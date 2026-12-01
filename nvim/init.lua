@@ -218,8 +218,18 @@ local function open_dir(dir, dirbuf)
   dir = vim.fn.fnamemodify(dir, ":p")
   vim.cmd.tcd(vim.fn.fnameescape(dir))
   vim.cmd.enew()
+  local placeholder = vim.api.nvim_get_current_buf()
   pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
   workspace_buffers.open(dir)
+  -- If a restored file took the window, drop the empty placeholder so
+  -- :bnext doesn't visit it (the buffer picker already hides it).
+  if vim.api.nvim_get_current_buf() ~= placeholder
+      and vim.api.nvim_buf_is_valid(placeholder)
+      and vim.api.nvim_buf_get_name(placeholder) == ""
+      and not vim.bo[placeholder].modified
+      and #vim.fn.win_findbuf(placeholder) == 0 then
+    pcall(vim.api.nvim_buf_delete, placeholder, {})
+  end
   tree.open()
   tree.change_root(dir) -- open() ignores the path if the tree is already open
 end
@@ -260,6 +270,20 @@ vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
 vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
 vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers" })
+
+-- Ctrl-` / Ctrl-Shift-`: next / previous buffer. Ghostty sends these as
+-- distinct keys because Neovim turns on the kitty keyboard protocol (without
+-- it Ctrl-` would arrive as Ctrl-Space). From the tree, switch in the
+-- previous window instead of replacing the tree.
+local function cycle_buffer(cmd)
+  return function()
+    if vim.bo.filetype == "NvimTree" then vim.cmd.wincmd("p") end
+    vim.cmd(cmd)
+  end
+end
+vim.keymap.set("n", "<C-`>", cycle_buffer("bnext"), { desc = "Next buffer" })
+vim.keymap.set("n", "<C-S-`>", cycle_buffer("bprevious"), { desc = "Previous buffer" })
+vim.keymap.set("n", "<C-~>", cycle_buffer("bprevious"), { desc = "Previous buffer" })
 vim.keymap.set("n", "<leader>r", fzf.resume, { desc = "Resume last picker" })
 vim.keymap.set("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols in file" })
 vim.keymap.set("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Symbols in workspace" })
