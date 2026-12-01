@@ -211,17 +211,22 @@ vim.cmd([[cnoreabbrev <expr> quit getcmdtype() == ':' && getcmdline() ==# 'quit'
 -- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
 -- replace the directory buffer with an empty one and show the tree rooted
 -- there as a sidebar, instead of a directory listing taking over the window
+local workspace_buffers = require("workspace_buffers")
+workspace_buffers.setup()
+
 local function open_dir(dir, dirbuf)
   dir = vim.fn.fnamemodify(dir, ":p")
-  vim.cmd.cd(vim.fn.fnameescape(dir))
+  vim.cmd.tcd(vim.fn.fnameescape(dir))
   vim.cmd.enew()
   pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
+  workspace_buffers.open(dir)
   tree.open()
   tree.change_root(dir) -- open() ignores the path if the tree is already open
 end
 
 vim.api.nvim_create_autocmd("VimEnter", {
   group = augroup,
+  nested = true, -- restored files need BufRead/FileType for syntax and LSP
   callback = function()
     local dir = vim.fn.argv(0)
     if vim.fn.argc() ~= 1 or vim.fn.isdirectory(dir) == 0 then return end
@@ -245,12 +250,15 @@ vim.api.nvim_create_autocmd("BufEnter", {
 vim.pack.add({ "https://github.com/ibhagwan/fzf-lua" })
 
 local fzf = require("fzf-lua")
-fzf.setup({})
+fzf.setup({
+  buffers = { cwd_only = true },
+})
 fzf.register_ui_select() -- use fzf for code actions and other pickers
 
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
 vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
+vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
 vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers" })
 vim.keymap.set("n", "<leader>r", fzf.resume, { desc = "Resume last picker" })
 vim.keymap.set("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols in file" })
