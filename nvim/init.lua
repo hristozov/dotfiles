@@ -14,6 +14,50 @@ opt.list = true
 opt.listchars = { tab = ">-", trail = "·", nbsp = "␣" }
 opt.scrolloff = 5
 
+-- Follow macOS appearance in both terminal Neovim and VimR. These built-in
+-- schemes set 'background' themselves, so select them from the OS setting.
+local theme_group = vim.api.nvim_create_augroup("user_system_theme", { clear = true })
+if _G.user_theme_timer then
+  vim.fn.timer_stop(_G.user_theme_timer)
+  _G.user_theme_timer = nil
+end
+local function set_system_theme(dark)
+  local theme = dark and "evening" or "delek"
+  if vim.g.colors_name ~= theme then vim.cmd.colorscheme(theme) end
+end
+if vim.uv.os_uname().sysname == "Darwin" then
+  local checking_theme = false
+  local function sync_system_theme()
+    if checking_theme then return end
+    checking_theme = true
+    vim.system({ "/usr/bin/defaults", "read", "-g", "AppleInterfaceStyle" }, {
+      text = true,
+      timeout = 2000,
+    }, vim.schedule_wrap(function(result)
+      checking_theme = false
+      -- An absent AppleInterfaceStyle key (exit 1) means light appearance.
+      if result.code == 0 then
+        set_system_theme(vim.trim(result.stdout or "") == "Dark")
+      elseif result.code == 1 then
+        set_system_theme(false)
+      end
+    end))
+  end
+  sync_system_theme()
+  vim.api.nvim_create_autocmd("FocusGained", {
+    group = theme_group,
+    callback = sync_system_theme,
+  })
+  _G.user_theme_timer = vim.fn.timer_start(5000, sync_system_theme, { ["repeat"] = -1 })
+else
+  set_system_theme(vim.o.background == "dark")
+  vim.api.nvim_create_autocmd("OptionSet", {
+    group = theme_group,
+    pattern = "background",
+    callback = function() set_system_theme(vim.v.option_new == "dark") end,
+  })
+end
+
 -- Terminal (Ghostty tab) title: name of the file being edited, "+" if
 -- modified. Remembers the last file buffer, so focusing the tree, a picker or
 -- a help window doesn't replace it.
