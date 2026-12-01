@@ -249,6 +249,7 @@ fzf.setup({})
 fzf.register_ui_select() -- use fzf for code actions and other pickers
 
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
+vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
 vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers" })
 vim.keymap.set("n", "<leader>r", fzf.resume, { desc = "Resume last picker" })
