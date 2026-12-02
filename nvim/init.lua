@@ -468,23 +468,29 @@ vim.api.nvim_create_autocmd("LspAttach", {
   end,
 })
 
--- Folding in every file: by indent, or by the language server's folding
+-- Folding in every file: Java uses syntax folds for nested brace blocks;
+-- other files use indent, or the language server's folding
 -- ranges (functions, classes, imports, comments) once one that supports them
 -- attaches. Starts fully open; za/zc/zo/zM/zR to fold.
 opt.foldmethod = "indent"
 opt.foldlevel = 99
 
-local function use_lsp_folds(buf)
-  if #vim.lsp.get_clients({ bufnr = buf, method = "textDocument/foldingRange" }) == 0 then return end
+local function configure_folds(buf)
+  local java = vim.bo[buf].filetype == "java"
+  if not java and #vim.lsp.get_clients({ bufnr = buf, method = "textDocument/foldingRange" }) == 0 then return end
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    vim.wo[win][0].foldmethod = "expr"
-    vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
-    vim.wo[win][0].foldtext = "v:lua.vim.lsp.foldtext()"
+    if java then
+      vim.wo[win][0].foldmethod = "syntax"
+    else
+      vim.wo[win][0].foldmethod = "expr"
+      vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
+      vim.wo[win][0].foldtext = "v:lua.vim.lsp.foldtext()"
+    end
   end
 end
-vim.api.nvim_create_autocmd({ "LspAttach", "BufWinEnter" }, {
+vim.api.nvim_create_autocmd({ "FileType", "LspAttach", "BufWinEnter" }, {
   group = augroup,
-  callback = function(args) use_lsp_folds(args.buf) end,
+  callback = function(args) configure_folds(args.buf) end,
 })
 
 -- Briefly highlight yanked text
