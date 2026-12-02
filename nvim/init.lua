@@ -6,10 +6,8 @@ local opt = vim.opt
 
 -- UI
 opt.number = true
-opt.relativenumber = false
 opt.signcolumn = "yes"
 opt.cursorline = true
-opt.termguicolors = true
 opt.list = true
 opt.listchars = { tab = ">-", trail = "·", nbsp = "␣" }
 opt.scrolloff = 5
@@ -160,41 +158,12 @@ vim.pack.add({
   "https://github.com/nvim-tree/nvim-web-devicons",
   "https://github.com/nvim-tree/nvim-tree.lua",
 })
--- Remember manual tree resizing across restarts, even if the tree is closed
--- before quitting. Keep 30 columns as the default until a width is saved.
-local tree_width_file = vim.fn.stdpath("state") .. "/nvim-tree-width"
-local tree_width = 30
-local width_ok, saved_width = pcall(vim.fn.readfile, tree_width_file)
-if width_ok then
-  local width = tonumber(saved_width[1])
-  if width and width > 0 and width == math.floor(width) then tree_width = width end
-end
-
-local function remember_tree_width()
-  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    local buf = vim.api.nvim_win_get_buf(win)
-    if vim.bo[buf].filetype == "NvimTree" then
-      tree_width = vim.api.nvim_win_get_width(win)
-      return
-    end
-  end
-end
-
-vim.api.nvim_create_autocmd("WinResized", { callback = remember_tree_width })
-vim.api.nvim_create_autocmd("VimLeavePre", {
-  callback = function()
-    remember_tree_width()
-    vim.fn.mkdir(vim.fn.fnamemodify(tree_width_file, ":h"), "p")
-    vim.fn.writefile({ tostring(tree_width) }, tree_width_file)
-  end,
-})
-
 require("nvim-tree").setup({
   sync_root_with_cwd = true,
   respect_buf_cwd = true,
   update_focused_file = { enable = true }, -- expand to and select current file
   hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
-  view = { width = function() return tree_width end },
+  view = { width = 30 }, -- starting width in columns (nvim-tree default)
   actions = {
     open_file = { resize_window = false },
   },
@@ -209,65 +178,65 @@ vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
 vim.cmd([[cnoreabbrev <expr> q getcmdtype() == ':' && getcmdline() ==# 'q' ? 'qa' : 'q']])
 vim.cmd([[cnoreabbrev <expr> quit getcmdtype() == ':' && getcmdline() ==# 'quit' ? 'qall' : 'quit']])
 
-vim.api.nvim_create_user_command("Bdelete", function(args)
-  local buffers = {}
-  if #args.fargs == 0 then buffers[1] = vim.api.nvim_get_current_buf() end
-  for _, name in ipairs(args.fargs) do
-    local buf = vim.fn.bufnr(name)
-    if buf < 1 then
-      vim.notify("No matching buffer: " .. name, vim.log.levels.ERROR)
-      return
-    end
-    buffers[#buffers + 1] = buf
-  end
-  for _, buf in ipairs(buffers) do
-    local ok, err = pcall(Snacks.bufdelete, { buf = buf, force = args.bang })
-    if not ok then
-      vim.notify(tostring(err), vim.log.levels.ERROR)
-      return
-    end
-  end
-end, { bang = true, nargs = "*", complete = "buffer", desc = "Close buffers while keeping splits" })
-vim.cmd([[cnoreabbrev <expr> bd getcmdtype() == ':' && getcmdline() ==# 'bd' ? 'Bdelete' : 'bd']])
-vim.cmd([[cnoreabbrev <expr> bdelete getcmdtype() == ':' && getcmdline() ==# 'bdelete' ? 'Bdelete' : 'bdelete']])
-
--- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
--- replace the directory buffer with an empty one and show the tree rooted
--- there as a sidebar, instead of a directory listing taking over the window
+-- snacks.nvim: images in markdown (see Markdown below), vim.ui.input and
+-- scratchpads (<leader>n / <leader>N). resession.nvim: workspaces, below.
 vim.pack.add({
   "https://github.com/folke/snacks.nvim",
   "https://github.com/stevearc/resession.nvim",
 })
-local workspace = require("workspace")
 require("snacks").setup({
   image = { enabled = true },
   input = { enabled = true },
-  picker = {
-    enabled = true,
-    ui_select = false, -- fzf still handles code actions and the other pickers
-    sources = {
-      buffers = {
-        hidden = true, -- Snacks unlists scratchpads when hidden
-        sort_lastused = true,
-        filter = { filter = function(item) return workspace.includes(item.buf) end },
-      },
-    },
-  },
-  scratch = { ft = "markdown", filekey = { branch = false } },
+  scratch = { ft = "markdown", filekey = { branch = false } }, -- per directory
 })
-workspace.setup()
 
+-- Workspaces: a resession tab session per directory (open files, splits),
+-- named after the directory, restored when it's opened (`nvim` with no
+-- arguments, open_dir below) and autosaved every minute and on exit
+local resession = require("resession")
+resession.setup({
+  autosave = { enabled = true, notify = false },
+  -- Only files under the tab's directory (tabs can :tcd to other projects)
+  tab_buf_filter = function(tab, buf)
+    local dir = vim.fn.getcwd(-1, vim.api.nvim_tabpage_get_number(tab))
+    return vim.startswith(vim.api.nvim_buf_get_name(buf), dir:sub(-1) == "/" and dir or dir .. "/")
+  end,
+})
+local function open_workspace()
+  local dir = vim.fn.getcwd()
+  -- reset = false keeps the other tabs' workspaces
+  if not pcall(resession.load, dir, { reset = false }) then
+    resession.save_tab(dir, { notify = false }) -- start one for a new directory
+  end
+end
+-- Snacks writes a pad when it's hidden; also when quitting with one open
+-- (VimR's forced quit doesn't stop for unsaved buffers)
+vim.api.nvim_create_autocmd({ "QuitPre", "UILeave" }, {
+  group = augroup,
+  callback = function()
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.bo[buf].modified and vim.startswith(vim.api.nvim_buf_get_name(buf), vim.fn.stdpath("data") .. "/scratch/") then
+        vim.api.nvim_buf_call(buf, function() vim.cmd("silent! write") end)
+      end
+    end
+  end,
+})
+vim.api.nvim_create_autocmd("StdinReadPre", { group = augroup, callback = function() vim.g.using_stdin = true end })
+
+-- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
+-- restore its workspace and show the tree rooted there as a sidebar,
+-- instead of a directory listing taking over the window
 local function open_dir(dir, dirbuf)
   dir = vim.fn.fnamemodify(dir, ":p")
-  workspace.save()
+  if not resession.is_loading() then resession.save_all({ notify = false }) end
   tree.close()
   vim.cmd.tcd(vim.fn.fnameescape(dir))
   vim.cmd.enew()
   local placeholder = vim.api.nvim_get_current_buf()
   pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
-  workspace.open(dir)
+  open_workspace()
   -- If a restored file took the window, drop the empty placeholder so
-  -- :bnext doesn't visit it (the buffer picker already hides it).
+  -- :bnext doesn't visit it.
   if vim.api.nvim_get_current_buf() ~= placeholder
       and vim.api.nvim_buf_is_valid(placeholder)
       and vim.api.nvim_buf_get_name(placeholder) == ""
@@ -285,7 +254,7 @@ vim.api.nvim_create_autocmd("VimEnter", {
   callback = function()
     local dir = vim.fn.argv(0)
     if vim.fn.argc() == 0 and not vim.g.gui_vimr and not vim.g.using_stdin then
-      workspace.open(vim.fn.getcwd())
+      open_workspace()
       return
     end
     if vim.fn.argc() ~= 1 or vim.fn.isdirectory(dir) == 0 then return end
@@ -309,15 +278,18 @@ vim.api.nvim_create_autocmd("BufEnter", {
 vim.pack.add({ "https://github.com/ibhagwan/fzf-lua" })
 
 local fzf = require("fzf-lua")
-fzf.setup({})
+fzf.setup({
+  buffers = { cwd_only = true }, -- buffers of this tab's directory
+})
 fzf.register_ui_select() -- use fzf for code actions and other pickers
 
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
 vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
 vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
-vim.keymap.set("n", "<leader>b", function() Snacks.picker.buffers() end, { desc = "Open buffers" })
-vim.keymap.set("n", "<leader>n", function() Snacks.scratch() end, { desc = "Open scratchpad (count selects pad)" })
+vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers" })
+
+vim.keymap.set("n", "<leader>n", function() Snacks.scratch() end, { desc = "Toggle scratchpad (count selects pad)" })
 vim.keymap.set("n", "<leader>N", function() Snacks.scratch.select() end, { desc = "Saved scratchpads" })
 
 -- Ctrl-` / Ctrl-Shift-`: next / previous buffer. Ghostty sends these as
@@ -399,6 +371,8 @@ vim.keymap.set("n", "<leader>mp", function()
 end, { desc = "Markdown preview in browser (toggle)" })
 
 -- LSP (built-in client; servers must be on PATH)
+vim.diagnostic.config({ virtual_text = true })
+
 vim.lsp.config("rust_analyzer", {
   cmd = { "rust-analyzer" },
   filetypes = { "rust" },
@@ -464,7 +438,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
         vim.bo[args.buf].complete = "o," .. cpt
       end
     end
-    vim.diagnostic.config({ virtual_text = true })
   end,
 })
 
