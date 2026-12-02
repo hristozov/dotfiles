@@ -204,23 +204,68 @@ vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
 
 -- Quit the whole editor from any window, including the tree. Use an exact
 -- command-line abbreviation so search text and longer commands are untouched.
--- Neovim still checks unsaved buffers; :q! expands to :qa! to discard changes.
+-- Neovim still checks unsaved buffers; :q! expands to :qa! without writing
+-- files. Ordinary file edits are not recovered after discarding them.
 vim.cmd([[cnoreabbrev <expr> q getcmdtype() == ':' && getcmdline() ==# 'q' ? 'qa' : 'q']])
 vim.cmd([[cnoreabbrev <expr> quit getcmdtype() == ':' && getcmdline() ==# 'quit' ? 'qall' : 'quit']])
+
+vim.api.nvim_create_user_command("Bdelete", function(args)
+  local buffers = {}
+  if #args.fargs == 0 then buffers[1] = vim.api.nvim_get_current_buf() end
+  for _, name in ipairs(args.fargs) do
+    local buf = vim.fn.bufnr(name)
+    if buf < 1 then
+      vim.notify("No matching buffer: " .. name, vim.log.levels.ERROR)
+      return
+    end
+    buffers[#buffers + 1] = buf
+  end
+  for _, buf in ipairs(buffers) do
+    local ok, err = pcall(Snacks.bufdelete, { buf = buf, force = args.bang })
+    if not ok then
+      vim.notify(tostring(err), vim.log.levels.ERROR)
+      return
+    end
+  end
+end, { bang = true, nargs = "*", complete = "buffer", desc = "Close buffers while keeping splits" })
+vim.cmd([[cnoreabbrev <expr> bd getcmdtype() == ':' && getcmdline() ==# 'bd' ? 'Bdelete' : 'bd']])
+vim.cmd([[cnoreabbrev <expr> bdelete getcmdtype() == ':' && getcmdline() ==# 'bdelete' ? 'Bdelete' : 'bdelete']])
 
 -- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
 -- replace the directory buffer with an empty one and show the tree rooted
 -- there as a sidebar, instead of a directory listing taking over the window
-local workspace_buffers = require("workspace_buffers")
-workspace_buffers.setup()
+vim.pack.add({
+  "https://github.com/folke/snacks.nvim",
+  "https://github.com/stevearc/resession.nvim",
+})
+local workspace = require("workspace")
+require("snacks").setup({
+  image = { enabled = true },
+  input = { enabled = true },
+  picker = {
+    enabled = true,
+    ui_select = false, -- fzf still handles code actions and the other pickers
+    sources = {
+      buffers = {
+        hidden = true, -- Snacks unlists scratchpads when hidden
+        sort_lastused = true,
+        filter = { filter = function(item) return workspace.includes(item.buf) end },
+      },
+    },
+  },
+  scratch = { ft = "markdown", filekey = { branch = false } },
+})
+workspace.setup()
 
 local function open_dir(dir, dirbuf)
   dir = vim.fn.fnamemodify(dir, ":p")
+  workspace.save()
+  tree.close()
   vim.cmd.tcd(vim.fn.fnameescape(dir))
   vim.cmd.enew()
   local placeholder = vim.api.nvim_get_current_buf()
   pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
-  workspace_buffers.open(dir)
+  workspace.open(dir)
   -- If a restored file took the window, drop the empty placeholder so
   -- :bnext doesn't visit it (the buffer picker already hides it).
   if vim.api.nvim_get_current_buf() ~= placeholder
@@ -239,6 +284,10 @@ vim.api.nvim_create_autocmd("VimEnter", {
   nested = true, -- restored files need BufRead/FileType for syntax and LSP
   callback = function()
     local dir = vim.fn.argv(0)
+    if vim.fn.argc() == 0 and not vim.g.gui_vimr and not vim.g.using_stdin then
+      workspace.open(vim.fn.getcwd())
+      return
+    end
     if vim.fn.argc() ~= 1 or vim.fn.isdirectory(dir) == 0 then return end
     vim.cmd("%argdelete")
     open_dir(dir, vim.api.nvim_get_current_buf())
@@ -260,16 +309,16 @@ vim.api.nvim_create_autocmd("BufEnter", {
 vim.pack.add({ "https://github.com/ibhagwan/fzf-lua" })
 
 local fzf = require("fzf-lua")
-fzf.setup({
-  buffers = { cwd_only = true },
-})
+fzf.setup({})
 fzf.register_ui_select() -- use fzf for code actions and other pickers
 
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
 vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
 vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
-vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers" })
+vim.keymap.set("n", "<leader>b", function() Snacks.picker.buffers() end, { desc = "Open buffers" })
+vim.keymap.set("n", "<leader>n", function() Snacks.scratch() end, { desc = "Open scratchpad (count selects pad)" })
+vim.keymap.set("n", "<leader>N", function() Snacks.scratch.select() end, { desc = "Saved scratchpads" })
 
 -- Ctrl-` / Ctrl-Shift-`: next / previous buffer. Ghostty sends these as
 -- distinct keys because Neovim turns on the kitty keyboard protocol (without
@@ -319,13 +368,6 @@ gitsigns.setup({
     map({ "o", "x" }, "ih", gitsigns.select_hunk, "Hunk text object")
   end,
 })
-
--- snacks.nvim, image module only: ```mermaid blocks, LaTeX math and image
--- links drawn inline in markdown, and image files opened as images. Uses the
--- Kitty graphics protocol (Ghostty, not VimR); needs mmdc (mermaid-cli) and
--- magick (ImageMagick), which nvim/link.sh checks for.
-vim.pack.add({ "https://github.com/folke/snacks.nvim" })
-require("snacks").setup({ image = { enabled = true } })
 
 -- render-markdown.nvim: styles markdown in the buffer (headings, tables, code
 -- blocks, lists, checkboxes) in normal mode; the cursor line and insert mode
