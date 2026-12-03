@@ -149,48 +149,6 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
--- File browser: nvim-tree sidebar that follows the current file (netrw can't
--- reveal a file in its tree). Netrw is disabled so it doesn't compete.
-vim.g.loaded_netrw = 1
-vim.g.loaded_netrwPlugin = 1
-
--- nvim-web-devicons: per-filetype icons in the tree and fzf-lua (needs a Nerd
--- Font; Ghostty has the symbols built in, VimR needs one set as its font)
-vim.pack.add({
-  "https://github.com/nvim-tree/nvim-web-devicons",
-  "https://github.com/nvim-tree/nvim-tree.lua",
-})
-require("nvim-tree").setup({
-  sync_root_with_cwd = true,
-  respect_buf_cwd = false, -- the tab's directory owns the tree root
-  update_focused_file = { enable = true }, -- expand to and select current file
-  hijack_directories = { enable = false }, -- `nvim <dir>` is handled below
-  on_attach = function(buf)
-    local api = require("nvim-tree.api")
-    api.config.mappings.default_on_attach(buf)
-    local function change_tab_directory(action)
-      return function()
-        action()
-        local root = api.tree.get_nodes()
-        if root and root.absolute_path ~= vim.fn.getcwd(-1, 0) then
-          vim.cmd.tcd(vim.fn.fnameescape(root.absolute_path))
-        end
-      end
-    end
-    local opts = { buffer = buf, silent = true, nowait = true, desc = "Change tab directory" }
-    vim.keymap.set("n", "<C-]>", change_tab_directory(api.tree.change_root_to_node), opts)
-    vim.keymap.set("n", "<2-RightMouse>", change_tab_directory(api.tree.change_root_to_node), opts)
-    vim.keymap.set("n", "-", change_tab_directory(api.tree.change_root_to_parent), opts)
-  end,
-  view = { width = 30 }, -- starting width in columns (nvim-tree default)
-  actions = {
-    change_dir = { enable = false }, -- on_attach uses tab-local :tcd instead of :lcd
-    open_file = { resize_window = false },
-  },
-})
-local tree = require("nvim-tree.api").tree
-vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
-
 -- Quit the whole editor from any window, including the tree. Use an exact
 -- command-line abbreviation so search text and longer commands are untouched.
 -- Neovim still checks unsaved buffers; :q! expands to :qa! without writing
@@ -198,49 +156,91 @@ vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
 vim.cmd([[cnoreabbrev <expr> q getcmdtype() == ':' && getcmdline() ==# 'q' ? 'qa' : 'q']])
 vim.cmd([[cnoreabbrev <expr> quit getcmdtype() == ':' && getcmdline() ==# 'quit' ? 'qall' : 'quit']])
 
--- snacks.nvim: images in markdown (see Markdown below), vim.ui.input and
--- scratchpads (<leader>n / <leader>N). resession.nvim: workspaces, below.
+-- Snacks owns directory opening, the explorer, pickers, input and scratchpads.
 vim.pack.add({
+  "https://github.com/nvim-tree/nvim-web-devicons",
   "https://github.com/folke/snacks.nvim",
   "https://github.com/stevearc/resession.nvim",
 })
 require("snacks").setup({
+  explorer = { enabled = true },
+  picker = {
+    enabled = true,
+    sources = {
+      buffers = { filter = { cwd = true } }, -- MRU sorting and Ctrl-x are built in
+      explorer = {
+        layout = { layout = { width = 30 } },
+        win = {
+          list = {
+            keys = {
+              ["<C-]>"] = "tcd",
+              ["<2-RightMouse>"] = "tcd",
+              ["-"] = "explorer_up",
+              ["R"] = "explorer_update",
+              ["W"] = "explorer_close_all",
+              ["q"] = "close",
+            },
+          },
+        },
+        on_show = function(picker)
+          local tab = vim.api.nvim_get_current_tabpage()
+          if picker:cwd() ~= vim.fn.getcwd(-1, 0) then
+            vim.cmd.tcd(vim.fn.fnameescape(picker:cwd()))
+          end
+          -- Snacks currently broadcasts DirChanged to every explorer. Keep
+          -- each sidebar rooted at its own tab's cwd, including after :tcd -.
+          picker.list.win:on("DirChanged", function()
+            if picker.closed or not vim.api.nvim_tabpage_is_valid(tab) then return end
+            local cwd = vim.fn.getcwd(-1, vim.api.nvim_tabpage_get_number(tab))
+            if picker:cwd() ~= cwd then
+              picker:set_cwd(cwd)
+              picker:find()
+            end
+          end)
+        end,
+      },
+    },
+  },
   image = { enabled = true },
   input = { enabled = true },
   scratch = { ft = "markdown", filekey = { branch = false } }, -- per directory
 })
 
--- Workspaces: a resession tab session per directory (open files, splits),
--- named after the directory, restored when it's opened (`nvim` with no
--- arguments, open_dir below) and autosaved every minute and on exit
+-- Resession saves tab workspaces; Snacks handles ordinary directory browsing.
+-- Use :Workspace [directory] to open/restore one explicitly. A fresh storage
+-- directory leaves old nvim-tree layouts alone.
 local resession = require("resession")
 resession.setup({
+  dir = "workspaces",
   autosave = { enabled = true, notify = false },
-  -- Directory arguments are temporary startup buffers, not editor panes.
-  buf_filter = function(buf)
-    return resession.default_buf_filter(buf)
-      and vim.fn.isdirectory(vim.api.nvim_buf_get_name(buf)) == 0
-  end,
-  -- Only files under the tab's directory (tabs can :tcd to other projects)
   tab_buf_filter = function(tab, buf)
     local dir = vim.fn.getcwd(-1, vim.api.nvim_tabpage_get_number(tab))
     return vim.startswith(vim.api.nvim_buf_get_name(buf), dir:sub(-1) == "/" and dir or dir .. "/")
   end,
 })
-local function open_workspace(dir)
-  dir = dir or vim.fn.getcwd(-1, 0)
-  -- reset = false keeps the other tabs' workspaces
+vim.api.nvim_create_user_command("Workspace", function(args)
+  local dir = vim.fs.normalize(vim.fn.fnamemodify(args.args ~= "" and args.args or vim.fn.getcwd(-1, 0), ":p"))
+  if vim.fn.isdirectory(dir) == 0 then
+    vim.notify("Not a directory: " .. dir, vim.log.levels.ERROR)
+    return
+  end
+  resession.save_all({ notify = false })
+  if vim.api.nvim_buf_get_name(0) ~= "" or vim.bo.modified
+      or vim.fn.line("$") ~= 1 or vim.fn.getline(1) ~= ""
+      or #vim.api.nvim_tabpage_list_wins(0) ~= 1 then
+    vim.cmd.tabnew()
+  end
+  vim.cmd.tcd(vim.fn.fnameescape(dir))
   if not pcall(resession.load, dir, { reset = false }) then
-    resession.save_tab(dir, { notify = false }) -- start one for a new directory
+    resession.save_tab(dir, { notify = false })
   end
-  -- A saved pane can carry an :lcd from an earlier tree root. Clear these
-  -- window overrides so every pane follows this tab's workspace directory.
-  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if vim.api.nvim_win_get_config(win).relative == "" then
-      vim.api.nvim_win_call(win, function() vim.cmd.tcd(vim.fn.fnameescape(dir)) end)
-    end
-  end
-end
+  Snacks.explorer()
+end, { nargs = "?", complete = "dir", desc = "Open a saved directory workspace in a tab", force = true })
+vim.keymap.set("n", "<leader>ws", function()
+  resession.save_tab(vim.fn.getcwd(-1, 0), { notify = false })
+end, { desc = "Save tab workspace" })
+vim.keymap.set("n", "<leader>wl", function() resession.load(nil, { reset = false }) end, { desc = "Load workspace" })
+
 -- Snacks writes a pad when it's hidden; also when quitting with one open
 -- (VimR's forced quit doesn't stop for unsaved buffers)
 vim.api.nvim_create_autocmd({ "QuitPre", "UILeave" }, {
@@ -253,90 +253,14 @@ vim.api.nvim_create_autocmd({ "QuitPre", "UILeave" }, {
     end
   end,
 })
-vim.api.nvim_create_autocmd("StdinReadPre", { group = augroup, callback = function() vim.g.using_stdin = true end })
-
--- Opening a directory (`nvim <dir>`, `vimr <dir>`, `:e <dir>`): cd into it,
--- restore its workspace and show the tree rooted there as a sidebar,
--- instead of a directory listing taking over the window
-local opening_directory = false
-local function do_open_dir(dir, dirbuf)
-  dir = vim.fs.normalize(vim.fn.fnamemodify(dir, ":p"))
-  if not resession.is_loading() then resession.save_all({ notify = false }) end
-  tree.close()
-  vim.cmd.tcd(vim.fn.fnameescape(dir))
-  vim.cmd.enew()
-  local placeholder = vim.api.nvim_get_current_buf()
-  pcall(vim.api.nvim_buf_delete, dirbuf, { force = true })
-  open_workspace(dir)
-  -- If a restored file took the window, drop the empty placeholder so
-  -- :bnext doesn't visit it.
-  if vim.api.nvim_get_current_buf() ~= placeholder
-      and vim.api.nvim_buf_is_valid(placeholder)
-      and vim.api.nvim_buf_get_name(placeholder) == ""
-      and not vim.bo[placeholder].modified
-      and #vim.fn.win_findbuf(placeholder) == 0 then
-    pcall(vim.api.nvim_buf_delete, placeholder, {})
-  end
-  tree.open()
-  tree.change_root(dir) -- open() ignores the path if the tree is already open
-end
-
-local function open_dir(dir, dirbuf)
-  if opening_directory then return end
-  opening_directory = true
-  local ok, err = xpcall(function() do_open_dir(dir, dirbuf) end, debug.traceback)
-  opening_directory = false
-  if not ok then vim.notify(err, vim.log.levels.ERROR) end
-end
-
-vim.api.nvim_create_autocmd("VimEnter", {
-  group = augroup,
-  nested = true, -- restored files need BufRead/FileType for syntax and LSP
-  callback = function()
-    local dir = vim.fn.argv(0)
-    if vim.fn.argc() == 0 and not vim.g.gui_vimr and not vim.g.using_stdin then
-      open_workspace()
-      return
-    end
-    if vim.fn.argc() ~= 1 or vim.fn.isdirectory(dir) == 0 then return end
-    vim.cmd("%argdelete")
-    open_dir(dir, vim.api.nvim_get_current_buf())
-  end,
-})
-
--- After startup (VimR opens `vimr <dir>` this way, not as an argument)
-vim.api.nvim_create_autocmd("BufEnter", {
-  group = augroup,
-  callback = function(args)
-    if vim.v.vim_did_enter == 0 or opening_directory or resession.is_loading() then return end
-    local dir = vim.api.nvim_buf_get_name(args.buf)
-    if dir == "" or vim.fn.isdirectory(dir) == 0 then return end
-    vim.schedule(function()
-      -- Directory buffers may already have been handled and deleted while
-      -- session restoration or the tree's Git scan processed pending events.
-      if not vim.api.nvim_buf_is_valid(args.buf) then return end
-      if vim.api.nvim_buf_get_name(args.buf) ~= dir then return end
-      open_dir(dir, args.buf)
-    end)
-  end,
-})
-
--- Plugins (built-in vim.pack; versions pinned in nvim-pack-lock.json)
-vim.pack.add({ "https://github.com/ibhagwan/fzf-lua" })
-
-local fzf = require("fzf-lua")
-fzf.setup({
-  buffers = { cwd_only = false }, -- explicit tab cwd supplied by the keymap below
-})
-fzf.register_ui_select() -- use fzf for code actions and other pickers
-
-vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
-vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
-vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
-vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
-vim.keymap.set("n", "<leader>b", function()
-  fzf.buffers({ cwd = vim.fn.getcwd(-1, 0) })
-end, { desc = "Open buffers in this workspace" })
+-- Familiar shortcuts, using Snacks' built-in sources.
+local picker = Snacks.picker
+vim.keymap.set("n", "<leader>t", function() Snacks.explorer() end, { desc = "Toggle file tree" })
+vim.keymap.set("n", "<leader><leader>", picker.files, { desc = "Find files" })
+vim.keymap.set("n", "<leader>?", picker.keymaps, { desc = "Search keymaps" })
+vim.keymap.set("n", "<leader>/", picker.grep, { desc = "Search in files" })
+vim.keymap.set("x", "<leader>/", picker.grep_word, { desc = "Search selected text in files" })
+vim.keymap.set("n", "<leader>b", picker.buffers, { desc = "Open buffers in this workspace" })
 
 vim.keymap.set("n", "<leader>n", function() Snacks.scratch() end, { desc = "Toggle scratchpad (count selects pad)" })
 vim.keymap.set("n", "<leader>N", function() Snacks.scratch.select() end, { desc = "Saved scratchpads" })
@@ -347,18 +271,18 @@ vim.keymap.set("n", "<leader>N", function() Snacks.scratch.select() end, { desc 
 -- previous window instead of replacing the tree.
 local function cycle_buffer(cmd)
   return function()
-    if vim.bo.filetype == "NvimTree" then vim.cmd.wincmd("p") end
+    if vim.bo.filetype:match("^snacks_picker") then vim.cmd.wincmd("p") end
     vim.cmd(cmd)
   end
 end
 vim.keymap.set("n", "<C-`>", cycle_buffer("bnext"), { desc = "Next buffer" })
 vim.keymap.set("n", "<C-S-`>", cycle_buffer("bprevious"), { desc = "Previous buffer" })
 vim.keymap.set("n", "<C-~>", cycle_buffer("bprevious"), { desc = "Previous buffer" })
-vim.keymap.set("n", "<leader>r", fzf.resume, { desc = "Resume last picker" })
-vim.keymap.set("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols in file" })
-vim.keymap.set("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Symbols in workspace" })
-vim.keymap.set("n", "<leader>d", fzf.diagnostics_workspace, { desc = "Diagnostics" })
-vim.keymap.set("n", "<leader>gh", fzf.git_bcommits, { desc = "Current file git history" })
+vim.keymap.set("n", "<leader>r", picker.resume, { desc = "Resume last picker" })
+vim.keymap.set("n", "<leader>s", picker.lsp_symbols, { desc = "Symbols in file" })
+vim.keymap.set("n", "<leader>S", picker.lsp_workspace_symbols, { desc = "Symbols in workspace" })
+vim.keymap.set("n", "<leader>d", picker.diagnostics, { desc = "Diagnostics" })
+vim.keymap.set("n", "<leader>gh", picker.git_log_file, { desc = "Current file git history" })
 
 -- gitsigns.nvim: added/changed/deleted lines in the sign column, compared with
 -- the index (so staged lines lose their sign). Maps are buffer-local, only in
@@ -473,7 +397,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
       vim.keymap.set("n", lhs, rhs, { buffer = args.buf, desc = desc })
     end
     map("gd", vim.lsp.buf.definition, "Go to definition")
-    map("grr", fzf.lsp_references, "References")
+    map("grr", picker.lsp_references, "References")
     map("gD", vim.lsp.buf.declaration, "Go to declaration")
     map("<leader>f", function() vim.lsp.buf.format({ async = true }) end, "Format buffer")
 

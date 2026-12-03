@@ -10,7 +10,7 @@ same config as terminal Neovim (`~/.config/nvim`, linked by `nvim/link.sh`).
 
     brew install --cask font-meslo-lg-nerd-font
 
-Without a Nerd Font the file icons in nvim-tree and fzf-lua show as blank
+Without a Nerd Font the file icons in Snacks' explorer and pickers show as blank
 boxes: unlike Ghostty, VimR doesn't fall back to built-in symbols.
 
 ## Settings
