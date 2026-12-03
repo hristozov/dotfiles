@@ -38,7 +38,7 @@
 				<key>shows-file-icon</key>
 				<true/>
 				<key>uses-custom-tab</key>
-				<true/>
+				<false/>
 				<key>uses-theme</key>
 				<true/>
 			</dict>
