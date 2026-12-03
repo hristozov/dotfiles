@@ -215,6 +215,7 @@ vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
 vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
 vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers in this directory" })
+vim.keymap.set("n", "<leader>o", function() fzf.history({ cwd_only = true }) end, { desc = "Recent files in this directory" })
 
 vim.keymap.set("n", "<leader>n", function() Snacks.scratch() end, { desc = "Toggle scratchpad (count selects pad)" })
 vim.keymap.set("n", "<leader>N", function() Snacks.scratch.select() end, { desc = "Saved scratchpads" })
