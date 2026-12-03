@@ -86,10 +86,9 @@ opt.mouse = "a"
 opt.clipboard = "unnamedplus"
 opt.spelllang = { "en", "bg" } -- used whenever spell is on
 
--- Completion: built-in autocomplete menu as you type (buffer words; LSP is
--- added per buffer on LspAttach). Ctrl-y accepts, Ctrl-e dismisses.
-opt.autocomplete = true
-opt.complete = ".^5,w^5,b^5,u^5"
+-- Completion: the menu opens only where the language server asks for it (after
+-- `foo.`, `foo::`, ...; see LspAttach) or on Ctrl-Space. Ctrl-n completes words
+-- from open buffers. Ctrl-y accepts, Ctrl-e dismisses.
 opt.completeopt = { "menuone", "noselect", "popup", "fuzzy" }
 
 -- Tab/S-Tab: move through the menu when open, else jump in an active snippet
@@ -354,15 +353,12 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("gD", vim.lsp.buf.declaration, "Go to declaration")
     map("<leader>f", function() vim.lsp.buf.format({ async = true }) end, "Format buffer")
 
-    -- Feed LSP items into the autocomplete menu (via omnifunc, "o" source);
-    -- enable() adds snippet expansion and auto-imports on accept
+    -- Open the menu on the server's trigger characters; enable() also adds
+    -- snippet expansion and auto-imports on accept
     local client = vim.lsp.get_client_by_id(args.data.client_id)
     if client and client:supports_method("textDocument/completion") then
-      vim.lsp.completion.enable(true, client.id, args.buf)
-      local cpt = vim.bo[args.buf].complete
-      if not vim.tbl_contains(vim.split(cpt, ","), "o") then
-        vim.bo[args.buf].complete = "o," .. cpt
-      end
+      vim.lsp.completion.enable(true, client.id, args.buf, { autotrigger = true })
+      vim.keymap.set("i", "<C-Space>", vim.lsp.completion.get, { buffer = args.buf, desc = "Open completion menu" })
     end
   end,
 })
