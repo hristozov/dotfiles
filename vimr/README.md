@@ -15,6 +15,9 @@ boxes: unlike Ghostty, VimR doesn't fall back to built-in symbols.
 
 ## Settings
 
+Double-space period substitution is disabled for VimR so Neovim receives
+both spaces in the `<leader><leader>` file-picker shortcut.
+
 VimR keeps its settings in macOS defaults (`com.qvacua.VimR`), which can't be
 symlinked, so they are copied in both directions:
 

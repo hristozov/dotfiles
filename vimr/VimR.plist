@@ -134,6 +134,8 @@
 	</dict>
 	<key>ApplePressAndHoldEnabled</key>
 	<string>NO</string>
+	<key>NSAutomaticPeriodSubstitutionEnabled</key>
+	<false/>
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUSendProfileInfo</key>
