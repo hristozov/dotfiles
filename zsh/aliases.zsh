@@ -35,19 +35,9 @@ alias tact='tmux -CC attach -t'
 alias tn='tmux new -s'
 alias tnc='tmux -CC new -s'
 alias v='vim'
+alias vr='vimr --nvim' # always a new window, like running nvim (plain vimr opens tabs)
 alias wgc='wget -c'
 alias y='yarn'
-
-# VimR: a lone directory goes straight to Neovim in a new window (like
-# `nvim <dir>`, so auto-session restores it); `vimr <dir>` would also open
-# the directory in an extra tab. Anything else opens as tabs as usual.
-vr() {
-  if (( $# == 1 )) && [[ -d $1 ]]; then
-    vimr --nvim "$1"
-  else
-    vimr "$@"
-  fi
-}
 
 get-random-word() {
   perl -e 'srand; rand($.) < 1 && ($line = $_) while <>; print $line;' /usr/share/dict/words
