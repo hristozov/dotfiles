@@ -115,6 +115,7 @@ opt.splitbelow = true
 -- A lone leader should not move the cursor.
 vim.keymap.set({ "n", "x" }, "<Space>", "<Nop>")
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
+vim.keymap.set("n", "<D-LeftMouse>", "<LeftMouse>gx", { remap = true, desc = "Open link" }) -- Cmd-click
 vim.keymap.set("n", "<leader>ev", "<cmd>edit $MYVIMRC<CR>", { desc = "Edit config" })
 vim.keymap.set("n", "<leader>sv", "<cmd>source $MYVIMRC<CR>", { desc = "Reload config" })
 
