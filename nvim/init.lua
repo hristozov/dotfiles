@@ -148,7 +148,7 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
--- Plugins, all configured through their own options (no glue between them):
+-- Plugins, configured through their own options plus a little tab-directory code:
 -- nvim-tree (file tree), fzf-lua (pickers), auto-session (reopen a
 -- directory's files), snacks.nvim (markdown images, vim.ui.input, scratchpads).
 vim.pack.add({
@@ -159,16 +159,57 @@ vim.pack.add({
   "https://github.com/folke/snacks.nvim",
 })
 
--- nvim-tree replaces netrw; `:e <dir>` shows the tree in that window
+-- nvim-tree replaces netrw. One project per tab: the tab's directory (:tcd) is
+-- the project, and the tree, pickers and sessions all follow it. nvim-tree's own
+-- directory handling is off because it uses :lcd, which changes single windows.
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
+local nvim_tree = require("nvim-tree.api")
+local tree = nvim_tree.tree
 require("nvim-tree").setup({
   sync_root_with_cwd = true, -- re-root on :cd / :tcd and on switching tabs
   update_focused_file = { enable = true }, -- expand to and select current file
   view = { width = 30 }, -- starting width in columns (nvim-tree default)
   tab = { sync = { open = true, close = true } }, -- one tree state for all tabs
+  hijack_directories = { enable = false },
+  actions = { change_dir = { enable = false } },
+  on_attach = function(buf)
+    nvim_tree.map.on_attach.default(buf)
+    -- Keys that can change the tree's root also change the tab's directory
+    for key, action in pairs({
+      ["<C-]>"] = tree.change_root_to_node,
+      ["<2-RightMouse>"] = tree.change_root_to_node,
+      ["-"] = tree.change_root_to_parent,
+      ["<CR>"] = nvim_tree.node.open.edit, -- on the top line: parent directory
+      ["o"] = nvim_tree.node.open.edit,
+      ["<2-LeftMouse>"] = nvim_tree.node.open.edit,
+    }) do
+      vim.keymap.set("n", key, function()
+        action()
+        local root = tree.get_nodes()
+        if root and root.absolute_path ~= vim.fn.getcwd(-1, 0) then
+          vim.cmd("silent tcd " .. vim.fn.fnameescape(root.absolute_path))
+        end
+      end, { buffer = buf, nowait = true, desc = "nvim-tree: " .. key .. " (tab directory follows)" })
+    end
+  end,
 })
-local tree = require("nvim-tree.api").tree
+-- `:tabe <dir>`, `:e <dir>`: make it the tab's directory, with the tree beside an
+-- empty buffer
+vim.api.nvim_create_autocmd("BufEnter", {
+  group = augroup,
+  callback = function(args)
+    local dir = vim.api.nvim_buf_get_name(args.buf)
+    if vim.bo[args.buf].buftype ~= "" or vim.fn.isdirectory(dir) == 0 then return end
+    vim.schedule(function()
+      if vim.api.nvim_get_current_buf() ~= args.buf then return end
+      vim.cmd.enew()
+      vim.cmd.bwipeout(args.buf)
+      vim.cmd("silent tcd " .. vim.fn.fnameescape(dir))
+      tree.open()
+    end)
+  end,
+})
 vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
 
 -- auto-session: `nvim` in a directory reopens its files, tabs (with their
