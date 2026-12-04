@@ -368,6 +368,14 @@ vim.lsp.config("pyright", {
 })
 vim.lsp.enable("pyright")
 
+-- Runs shellcheck on sh/bash (shellcheck doesn't support zsh)
+vim.lsp.config("bashls", {
+  cmd = { "bash-language-server", "start" },
+  filetypes = { "sh", "bash" },
+  root_markers = { ".git" },
+})
+vim.lsp.enable("bashls")
+
 vim.api.nvim_create_autocmd("LspAttach", {
   group = augroup,
   callback = function(args)

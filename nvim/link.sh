@@ -42,6 +42,8 @@ check_tool() {
 check_tool typescript-language-server "TypeScript/JavaScript navigation and completion" "npm install -g typescript typescript-language-server"
 check_tool tsserver "TypeScript/JavaScript language analysis" "npm install -g typescript typescript-language-server"
 check_tool pyright-langserver "Python navigation, diagnostics and completion" "npm install -g pyright"
+check_tool bash-language-server "shell script diagnostics and completion" "brew install bash-language-server"
+check_tool shellcheck "shell script diagnostics" "brew install shellcheck"
 check_tool mmdc "Mermaid diagrams in markdown (snacks.image)" "npm install -g @mermaid-js/mermaid-cli"
 check_tool magick "images in markdown (snacks.image)" "brew install imagemagick"
 check_tool deno "markdown preview in the browser (peek.nvim)" "brew install deno"
