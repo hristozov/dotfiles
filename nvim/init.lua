@@ -168,7 +168,10 @@ require("nvim-tree").setup({
   sync_root_with_cwd = true, -- re-root on :cd
   update_focused_file = { enable = true }, -- expand to and select current file
   view = { width = 50 }, -- starting width in columns (nvim-tree default)
-  actions = { change_dir = { enable = false } }, -- re-rooting the tree keeps the project
+  actions = {
+    change_dir = { enable = false }, -- re-rooting the tree keeps the project
+    open_file = { resize_window = false }, -- opening a file keeps the tree's width
+  },
 })
 local tree = require("nvim-tree.api").tree
 vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
