@@ -165,17 +165,36 @@ vim.pack.add({
 -- zsh/aliases.zsh): the directory it was started in is the project.
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
+-- The tree opens at the width it was last resized to, in any session. Read only
+-- at startup, so resizing it in one window doesn't change the other open ones.
+local tree_width_file = vim.fn.stdpath("state") .. "/tree-width"
+local ok, saved = pcall(vim.fn.readfile, tree_width_file)
+local tree_width = ok and tonumber(saved[1]) or 50
 require("nvim-tree").setup({
   sync_root_with_cwd = true, -- re-root on :cd
   update_focused_file = { enable = true }, -- expand to and select current file
-  view = { width = 50 }, -- starting width in columns (nvim-tree default)
-  actions = {
-    change_dir = { enable = false }, -- re-rooting the tree keeps the project
-    open_file = { resize_window = false }, -- opening a file keeps the tree's width
-  },
+  view = { width = function() return tree_width end },
+  actions = { change_dir = { enable = false } }, -- re-rooting the tree keeps the project
 })
 local tree = require("nvim-tree.api").tree
 vim.keymap.set("n", "<leader>t", tree.toggle, { desc = "Toggle file tree" })
+local columns = vim.o.columns
+vim.api.nvim_create_autocmd("WinResized", {
+  group = augroup,
+  callback = function()
+    -- Resizing all of Neovim can squeeze the tree; don't save that
+    if columns ~= vim.o.columns then
+      columns = vim.o.columns
+      return
+    end
+    local win = tree.winid()
+    local width = win and vim.api.nvim_win_get_width(win)
+    -- Full width: the tree is the only window left, not resized
+    if not width or width == tree_width or width == vim.o.columns then return end
+    tree_width = width
+    vim.fn.writefile({ tostring(width) }, tree_width_file)
+  end,
+})
 
 -- auto-session: `nvim` in a directory reopens its files and splits from last
 -- time; saved on exit. :AutoSession for the rest.
