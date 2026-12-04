@@ -56,9 +56,9 @@ else
   })
 end
 
--- Terminal (Ghostty tab) title: name of the file being edited, "+" if
--- modified. Remembers the last file buffer, so focusing the tree, a picker or
--- a help window doesn't replace it.
+-- Window (Ghostty tab) title: "[project] file", the project being the working
+-- directory; "+" if modified. Remembers the last file buffer, so focusing the
+-- tree, a picker or a help window doesn't replace it.
 local title_buf
 vim.api.nvim_create_autocmd("BufEnter", {
   callback = function(args)
@@ -70,7 +70,8 @@ function _G.user_title()
   if not (buf and vim.api.nvim_buf_is_valid(buf)) then buf = vim.api.nvim_get_current_buf() end
   local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":t")
   if name == "" then name = "[No Name]" end
-  return name .. (vim.bo[buf].modified and " +" or "") .. " — nvim"
+  local project = vim.fn.fnamemodify(vim.fn.getcwd(-1, -1), ":t")
+  return "[" .. project .. "] " .. name .. (vim.bo[buf].modified and " +" or "") .. " — nvim"
 end
 opt.title = true
 opt.titlestring = "%{v:lua.user_title()}"
