@@ -167,7 +167,7 @@ vim.g.loaded_netrwPlugin = 1
 require("nvim-tree").setup({
   sync_root_with_cwd = true, -- re-root on :cd
   update_focused_file = { enable = true }, -- expand to and select current file
-  view = { width = 30 }, -- starting width in columns (nvim-tree default)
+  view = { width = 50 }, -- starting width in columns (nvim-tree default)
   actions = { change_dir = { enable = false } }, -- re-rooting the tree keeps the project
 })
 local tree = require("nvim-tree.api").tree
