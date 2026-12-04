@@ -243,6 +243,25 @@ vim.keymap.set("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Symbo
 vim.keymap.set("n", "<leader>d", fzf.diagnostics_workspace, { desc = "Diagnostics" })
 vim.keymap.set("n", "<leader>gh", fzf.git_bcommits, { desc = "Current file git history" })
 
+-- conform.nvim: <leader>f formats with the tools below (prettier from the
+-- project), or with the language server when the tool is missing and for other
+-- languages (Rust)
+vim.pack.add({ "https://github.com/stevearc/conform.nvim" })
+require("conform").setup({
+  formatters_by_ft = {
+    javascript = { "prettier" },
+    javascriptreact = { "prettier" },
+    typescript = { "prettier" },
+    typescriptreact = { "prettier" },
+    java = { "google-java-format" },
+    bzl = { "buildifier" }, -- BUILD, MODULE.bazel, *.bzl
+    python = { "ruff_format" },
+    markdown = { "prettier" },
+  },
+  default_format_opts = { lsp_format = "fallback" },
+})
+vim.keymap.set("n", "<leader>f", function() require("conform").format({ async = true }) end, { desc = "Format buffer" })
+
 -- gitsigns.nvim: added/changed/deleted lines in the sign column, compared with
 -- the index (so staged lines lose their sign). Maps are buffer-local, only in
 -- files inside a git repo. The README's <leader>t… toggles are left out: they
@@ -358,7 +377,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("gd", vim.lsp.buf.definition, "Go to definition")
     map("grr", fzf.lsp_references, "References")
     map("gD", vim.lsp.buf.declaration, "Go to declaration")
-    map("<leader>f", function() vim.lsp.buf.format({ async = true }) end, "Format buffer")
 
     -- Open the menu on the server's trigger characters; enable() also adds
     -- snippet expansion and auto-imports on accept
