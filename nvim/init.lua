@@ -340,6 +340,26 @@ vim.keymap.set("n", "<leader>mp", function()
   if peek.is_open() then peek.close() else peek.open() end
 end, { desc = "Markdown preview in browser (toggle)" })
 
+-- mini.map: minimap of the buffer on the right, colouring search matches, git
+-- changes, and diagnostic errors and warnings. Open at startup; <leader>mm toggles it. It
+-- follows the current window. Drawn with braille dots: the default sextants
+-- aren't in VimR's font (Meslo), and VimR doesn't fall back to other fonts.
+vim.pack.add({ "https://github.com/nvim-mini/mini.map" })
+local minimap = require("mini.map")
+minimap.setup({
+  symbols = { encode = minimap.gen_encode_symbols.dot("4x2") },
+  integrations = {
+    minimap.gen_integration.builtin_search(),
+    minimap.gen_integration.gitsigns(),
+    minimap.gen_integration.diagnostic({ error = "DiagnosticFloatingError", warn = "DiagnosticFloatingWarn" }),
+  },
+})
+vim.api.nvim_create_autocmd("VimEnter", {
+  group = augroup,
+  callback = vim.schedule_wrap(function() minimap.open() end), -- after the session restore
+})
+vim.keymap.set("n", "<leader>mm", minimap.toggle, { desc = "Toggle minimap" })
+
 -- LSP (built-in client; servers must be on PATH)
 vim.diagnostic.config({ virtual_text = true })
 

@@ -16,6 +16,10 @@
       "rev": "68ba77c0a12f4b9527fa74fb6be9a34358a88bf3",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
+    "mini.map": {
+      "rev": "3fc07577bc628a967eca22500b5bad5a0b7bd55f",
+      "src": "https://github.com/nvim-mini/mini.map"
+    },
     "nvim-tree.lua": {
       "rev": "5e2baa1eac757e25d707e926348524e7ae3b2b81",
       "src": "https://github.com/nvim-tree/nvim-tree.lua"
