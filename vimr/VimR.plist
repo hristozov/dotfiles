@@ -49,7 +49,7 @@
 			<key>is-all-tools-visible</key>
 			<true/>
 			<key>is-left-option-meta</key>
-			<false/>
+			<true/>
 			<key>is-right-option-meta</key>
 			<false/>
 			<key>is-show-hidden</key>

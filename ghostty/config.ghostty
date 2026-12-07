@@ -5,3 +5,5 @@ shell-integration-features = ssh-env,ssh-terminfo
 term = xterm-256color
 window-save-state = always
 config-file = ?custom-bindings.conf
+# Left Option sends Alt (Neovim/fzf-lua Alt keys); right Option types special characters.
+macos-option-as-alt = left
