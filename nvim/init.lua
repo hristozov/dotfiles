@@ -376,7 +376,9 @@ vim.diagnostic.config({ virtual_text = true })
 vim.lsp.config("rust_analyzer", {
   cmd = { "rust-analyzer" },
   filetypes = { "rust" },
-  root_markers = { "Cargo.toml", "rust-project.json", ".git" },
+  -- Cargo.lock, not Cargo.toml: only the workspace root has one, so all member
+  -- crates share one server instead of each starting its own (1+ GB apiece).
+  root_markers = { { "Cargo.lock", "rust-project.json" }, ".git" },
   settings = {
     ["rust-analyzer"] = {
       check = { command = "clippy" },
