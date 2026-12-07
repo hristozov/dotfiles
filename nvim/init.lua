@@ -87,6 +87,9 @@ opt.textwidth = 80
 -- Filetype plugins add to or override these, e.g. markdown and gitcommit.
 opt.formatoptions:append("rn")
 opt.formatlistpat = [[^\s*\(\d\+[\]:.)}]\|[-*+]\)\s\+]]
+-- Project-local config: run .nvim.lua from the working directory and its
+-- parents, once approved with :trust. Kept out of git by ~/.gitignore.
+opt.exrc = true
 opt.undofile = true
 opt.mouse = "a"
 opt.clipboard = "unnamedplus"
