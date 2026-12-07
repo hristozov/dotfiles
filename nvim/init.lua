@@ -351,7 +351,8 @@ end, { desc = "Markdown preview in browser (toggle)" })
 -- mini.map: minimap of the buffer on the right, colouring search matches, git
 -- changes, and diagnostic errors and warnings. It floats over the editor's
 -- right edge and would cover long lines, so it shows only while scrolling and
--- closes a second after scrolling stops. Drawn with braille dots: the default
+-- closes a second after scrolling stops. <leader>mm pins it open for the
+-- current buffer until you switch to another file. Drawn with braille dots: the default
 -- sextants aren't in VimR's font (Meslo), and VimR doesn't fall back to other
 -- fonts.
 vim.pack.add({ "https://github.com/nvim-mini/mini.map" })
@@ -365,13 +366,38 @@ minimap.setup({
   },
 })
 local minimap_timer = vim.uv.new_timer()
+local minimap_pinned -- buffer the minimap is pinned to, if any
 vim.api.nvim_create_autocmd("WinScrolled", {
   group = augroup,
   callback = function()
     minimap.open()
-    minimap_timer:start(1000, 0, vim.schedule_wrap(minimap.close)) -- restarts if running
+    if minimap_pinned ~= vim.api.nvim_get_current_buf() then
+      minimap_timer:start(1000, 0, vim.schedule_wrap(minimap.close)) -- restarts if running
+    end
   end,
 })
+-- Unpin on entering another file; plugin windows (nvim-tree, the map) don't count.
+vim.api.nvim_create_autocmd("BufEnter", {
+  group = augroup,
+  callback = function(ev)
+    if minimap_pinned and ev.buf ~= minimap_pinned and vim.bo[ev.buf].buftype == "" then
+      minimap_pinned = nil
+      minimap.close()
+    end
+  end,
+})
+-- The map is per tab and close() acts on the current one, so don't leave it behind.
+vim.api.nvim_create_autocmd("TabLeave", { group = augroup, callback = function() minimap.close() end })
+vim.keymap.set("n", "<leader>mm", function()
+  if minimap_pinned then
+    minimap_pinned = nil
+    minimap.close()
+  else
+    minimap_pinned = vim.api.nvim_get_current_buf()
+    minimap_timer:stop()
+    minimap.open()
+  end
+end, { desc = "Pin minimap (toggle)" })
 
 -- LSP (built-in client; servers must be on PATH)
 vim.diagnostic.config({ virtual_text = true })
