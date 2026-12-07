@@ -82,6 +82,11 @@ opt.shiftwidth = 4
 opt.tabstop = 4
 opt.smartindent = true
 opt.textwidth = 80
+-- Comments: Enter continues the comment (r), and gq keeps list items ("- ",
+-- "* ", "+ ", "1.") on their own lines, wrapping under the item text (n).
+-- Filetype plugins add to or override these, e.g. markdown and gitcommit.
+opt.formatoptions:append("rn")
+opt.formatlistpat = [[^\s*\(\d\+[\]:.)}]\|[-*+]\)\s\+]]
 opt.undofile = true
 opt.mouse = "a"
 opt.clipboard = "unnamedplus"
