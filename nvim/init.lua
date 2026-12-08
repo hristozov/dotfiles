@@ -336,18 +336,24 @@ require("render-markdown").setup({
 })
 
 -- live-preview.nvim: live markdown preview (GitHub style, Mermaid, KaTeX) in
--- the default browser; <leader>mp toggles it. No external runtime: a small
--- HTTP/WebSocket server runs inside nvim (127.0.0.1:5500) and pushes the
--- buffer on every change; the browser renders it with the plugin's bundled
--- markdown-it. Scroll follows the cursor.
+-- the default browser. No external runtime: a small HTTP/WebSocket server
+-- runs inside nvim (127.0.0.1:5500) and pushes the buffer on every change;
+-- the browser renders it with the plugin's bundled markdown-it. Scroll
+-- follows the cursor. <leader>mp on the previewed file closes the preview;
+-- on any other file it moves the preview there (`start` closes the old
+-- server first). The plugin doesn't track the file, so remember it here.
 vim.pack.add({ "https://github.com/brianhuster/live-preview.nvim" })
+local preview_file
 vim.keymap.set("n", "<leader>mp", function()
-  if require("livepreview").is_running() then
+  local file = vim.api.nvim_buf_get_name(0)
+  if require("livepreview").is_running() and file == preview_file then
     vim.cmd("LivePreview close")
+    preview_file = nil
   else
     vim.cmd("LivePreview start")
+    preview_file = file
   end
-end, { desc = "Markdown preview in browser (toggle)" })
+end, { desc = "Markdown preview in browser (toggle, or switch to this file)" })
 
 -- mini.map: minimap of the buffer on the right, colouring search matches, git
 -- changes, and diagnostic errors and warnings. It floats over the editor's
