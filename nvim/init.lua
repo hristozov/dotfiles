@@ -329,23 +329,18 @@ require("render-markdown").setup({
   code = { border = "thin" },
 })
 
--- peek.nvim: live markdown preview (GitHub style, Mermaid) in the default
--- browser; <leader>mp toggles it. Needs deno (nvim/link.sh checks). Its web
--- part must be built after install/update; vim.pack has no build hook, so do
--- it on PackChanged (defined before vim.pack.add so the first install sees it).
-vim.api.nvim_create_autocmd("PackChanged", {
-  callback = function(ev)
-    local d = ev.data
-    if d.spec.name == "peek.nvim" and (d.kind == "install" or d.kind == "update") then
-      vim.system({ "deno", "task", "--quiet", "build:fast" }, { cwd = d.path }):wait()
-    end
-  end,
-})
-vim.pack.add({ "https://github.com/toppair/peek.nvim" })
-require("peek").setup({ app = "browser" })
+-- live-preview.nvim: live markdown preview (GitHub style, Mermaid, KaTeX) in
+-- the default browser; <leader>mp toggles it. No external runtime: a small
+-- HTTP/WebSocket server runs inside nvim (127.0.0.1:5500) and pushes the
+-- buffer on every change; the browser renders it with the plugin's bundled
+-- markdown-it. Scroll follows the cursor.
+vim.pack.add({ "https://github.com/brianhuster/live-preview.nvim" })
 vim.keymap.set("n", "<leader>mp", function()
-  local peek = require("peek")
-  if peek.is_open() then peek.close() else peek.open() end
+  if require("livepreview").is_running() then
+    vim.cmd("LivePreview close")
+  else
+    vim.cmd("LivePreview start")
+  end
 end, { desc = "Markdown preview in browser (toggle)" })
 
 -- mini.map: minimap of the buffer on the right, colouring search matches, git

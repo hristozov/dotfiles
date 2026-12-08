@@ -46,4 +46,3 @@ check_tool bash-language-server "shell script diagnostics and completion" "brew 
 check_tool shellcheck "shell script diagnostics" "brew install shellcheck"
 check_tool mmdc "Mermaid diagrams in markdown (snacks.image)" "npm install -g @mermaid-js/mermaid-cli"
 check_tool magick "images in markdown (snacks.image)" "brew install imagemagick"
-check_tool deno "markdown preview in the browser (peek.nvim)" "brew install deno"
