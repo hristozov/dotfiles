@@ -321,10 +321,15 @@ gitsigns.setup({
 })
 
 -- render-markdown.nvim: styles markdown in the buffer (headings, tables, code
--- blocks, lists, checkboxes) in normal mode; the cursor line and insert mode
--- show the raw text. `:RenderMarkdown toggle` switches it off/on.
+-- blocks, lists, checkboxes) in normal mode, including the cursor line, so
+-- lines don't flip to raw text while scrolling; insert mode shows the raw
+-- text. `:RenderMarkdown toggle` switches it off/on.
 vim.pack.add({ "https://github.com/MeanderingProgrammer/render-markdown.nvim" })
 require("render-markdown").setup({
+  -- Keep the cursor line rendered: no anti-conceal for the plugin's own marks,
+  -- and keep Neovim's conceal (**, link syntax) in normal/command mode too
+  anti_conceal = { enabled = false },
+  win_options = { concealcursor = { rendered = "nc" } },
   -- Default "hide" conceals the closing ``` line, which is where snacks hangs
   -- the Mermaid image, so the diagram disappeared; "thin" draws it as a line
   code = { border = "thin" },
