@@ -93,7 +93,14 @@ opt.exrc = true
 opt.undofile = true
 opt.mouse = "a"
 opt.clipboard = "unnamedplus"
+-- Spell check is off by default (except git commits); <leader>z toggles it for
+-- the current window.
+-- Then ]s/[s jump between misspellings, z= suggests, zg adds a word.
 opt.spelllang = { "en", "bg" } -- used whenever spell is on
+vim.keymap.set("n", "<leader>z", function()
+  vim.opt_local.spell = not vim.opt_local.spell:get()
+  vim.notify("spell " .. (vim.opt_local.spell:get() and "on" or "off"))
+end, { desc = "Toggle spell check" })
 
 -- Completion: the menu opens only where the language server asks for it (after
 -- `foo.`, `foo::`, ...; see LspAttach) or on Ctrl-Space. Ctrl-n completes words
@@ -140,14 +147,8 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
-vim.api.nvim_create_autocmd("FileType", {
-  group = augroup,
-  pattern = { "markdown", "text" },
-  callback = function()
-    vim.opt_local.spell = true
-  end,
-})
-
+-- Commit messages are the one place spell check starts on (English only);
+-- <leader>z still turns it off
 vim.api.nvim_create_autocmd("FileType", {
   group = augroup,
   pattern = "gitcommit",
