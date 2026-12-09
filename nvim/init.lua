@@ -248,6 +248,14 @@ fzf.setup({
   -- name first and its folder after it, dimmed ("Foo.java  nl/forkbomb/x").
   -- winopts.path_shorten didn't help: fzf truncates long lines before it runs.
   defaults = { formatter = "path.filename_first" },
+  -- The default window (80% wide, preview on the right taking 60% of it) left
+  -- the list a third of the screen, too narrow for those folders. Use almost
+  -- the whole screen and put the preview below, so the list gets full width.
+  winopts = {
+    width = 0.95,
+    height = 0.9,
+    preview = { layout = "vertical", vertical = "down:50%" },
+  },
   buffers = { cwd_only = true },
 })
 fzf.register_ui_select() -- code actions and other vim.ui.select lists
