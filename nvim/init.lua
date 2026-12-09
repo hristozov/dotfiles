@@ -239,7 +239,13 @@ vim.api.nvim_create_autocmd({ "QuitPre", "UILeave" }, {
 })
 
 local fzf = require("fzf-lua")
-fzf.setup({ buffers = { cwd_only = true } })
+fzf.setup({
+  -- Deep monorepo paths were cut off before the file name, so show the file
+  -- name first and its folder after it, dimmed ("Foo.java  nl/forkbomb/x").
+  -- winopts.path_shorten didn't help: fzf truncates long lines before it runs.
+  defaults = { formatter = "path.filename_first" },
+  buffers = { cwd_only = true },
+})
 fzf.register_ui_select() -- code actions and other vim.ui.select lists
 
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
