@@ -221,7 +221,11 @@ require("auto-session").setup({
 })
 
 require("snacks").setup({
-  image = { enabled = true },
+  -- Images need a terminal with the kitty graphics protocol (Ghostty). GUIs
+  -- like VimR run Neovim with --embed and can't show them, but VimR started
+  -- from Ghostty inherits TERM_PROGRAM=ghostty, so snacks tried anyway and
+  -- left empty image windows over Mermaid blocks.
+  image = { enabled = not vim.list_contains(vim.v.argv, "--embed") },
   input = { enabled = true },
   scratch = { ft = "markdown", filekey = { branch = false } }, -- per directory
 })
