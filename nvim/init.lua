@@ -333,7 +333,8 @@ gitsigns.setup({
 -- render-markdown.nvim: styles markdown in the buffer (headings, tables, code
 -- blocks, lists, checkboxes) in normal mode, including the cursor line, so
 -- lines don't flip to raw text while scrolling; insert mode shows the raw
--- text. `:RenderMarkdown toggle` switches it off/on.
+-- text. <leader>mr (`:RenderMarkdown toggle`) switches between styled and raw
+-- text in all markdown buffers.
 vim.pack.add({ "https://github.com/MeanderingProgrammer/render-markdown.nvim" })
 require("render-markdown").setup({
   -- Keep the cursor line rendered: no anti-conceal for the plugin's own marks,
@@ -344,6 +345,7 @@ require("render-markdown").setup({
   -- the Mermaid image, so the diagram disappeared; "thin" draws it as a line
   code = { border = "thin" },
 })
+vim.keymap.set("n", "<leader>mr", "<Cmd>RenderMarkdown toggle<CR>", { desc = "Markdown: styled/raw text" })
 
 -- Markdown links: their syntax stays hidden in normal mode (above), so on a
 -- long line the cursor crawls through invisible URLs to reach a link. In
