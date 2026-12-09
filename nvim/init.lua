@@ -341,6 +341,84 @@ require("render-markdown").setup({
   code = { border = "thin" },
 })
 
+-- Markdown links: their syntax stays hidden in normal mode (above), so on a
+-- long line the cursor crawls through invisible URLs to reach a link. In
+-- markdown, gx opens the line's only link, or asks which one when there are
+-- several (the link under the cursor first, so Enter opens it); a line with
+-- no links falls back to the default gx. <leader>ml lists every link in the file.
+local link_query
+local function markdown_links(buf, first, last)
+  local links = {}
+  local ok, parser = pcall(vim.treesitter.get_parser, buf, "markdown")
+  if not ok or not parser then return links end
+  parser:parse(true) -- also parses the inline (markdown_inline) trees
+  link_query = link_query or vim.treesitter.query.parse("markdown_inline", [[
+    (inline_link (link_text)? @text (link_destination) @url)
+    (uri_autolink) @url
+  ]])
+  parser:for_each_tree(function(tree, ltree)
+    if ltree:lang() ~= "markdown_inline" then return end
+    for _, match in link_query:iter_matches(tree:root(), buf, first, last + 1) do
+      local url, text, link
+      for id, nodes in pairs(match) do
+        local node = nodes[#nodes]
+        if link_query.captures[id] == "url" then
+          url = vim.treesitter.get_node_text(node, buf):gsub("^<(.*)>$", "%1")
+          link = node:type() == "link_destination" and node:parent() or node
+        else
+          text = vim.treesitter.get_node_text(node, buf)
+        end
+      end
+      local sr, sc, er, ec = link:range()
+      if sr <= last and er >= first then
+        table.insert(links, { url = url, text = text or url, sr = sr, sc = sc, er = er, ec = ec })
+      end
+    end
+  end)
+  table.sort(links, function(a, b) return a.sr < b.sr or (a.sr == b.sr and a.sc < b.sc) end)
+  return links
+end
+
+local function open_url(url)
+  local _, err = vim.ui.open(url)
+  if err then vim.notify(err, vim.log.levels.ERROR) end
+end
+
+local function pick_link(links, prompt)
+  vim.ui.select(links, {
+    prompt = prompt,
+    format_item = function(l) return l.text == l.url and l.url or (l.text .. "  " .. l.url) end,
+  }, function(l) if l then open_url(l.url) end end)
+end
+
+local default_gx = vim.fn.maparg("gx", "n", false, true).callback -- Neovim's own gx
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function(ev)
+    vim.keymap.set("n", "gx", function()
+      local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+      row = row - 1
+      local links = markdown_links(ev.buf, row, row)
+      for i, l in ipairs(links) do
+        local after_start = l.sr < row or (l.sr == row and l.sc <= col)
+        local before_end = l.er > row or (l.er == row and col < l.ec)
+        if after_start and before_end then
+          table.insert(links, 1, table.remove(links, i))
+          break
+        end
+      end
+      if #links == 1 then return open_url(links[1].url) end
+      if #links > 1 then return pick_link(links, "Open link") end
+      if default_gx then default_gx() end -- bare URL or file path
+    end, { buffer = ev.buf, desc = "Open link (asks if several on the line)" })
+    vim.keymap.set("n", "<leader>ml", function()
+      local links = markdown_links(ev.buf, 0, vim.api.nvim_buf_line_count(ev.buf) - 1)
+      if #links == 0 then return vim.notify("No links in this file") end
+      pick_link(links, "Links")
+    end, { buffer = ev.buf, desc = "Pick a link in this file and open it" })
+  end,
+})
+
 -- live-preview.nvim: live markdown preview (GitHub style, Mermaid, KaTeX) in
 -- the default browser. No external runtime: a small HTTP/WebSocket server
 -- runs inside nvim (127.0.0.1:5500) and pushes the buffer on every change;
