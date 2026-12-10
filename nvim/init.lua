@@ -256,8 +256,20 @@ fzf.setup({
     height = 0.9,
     preview = { layout = "vertical", vertical = "down:50%" },
   },
+  -- Take fzf's colours from the colour scheme; otherwise fzf uses its own dark
+  -- palette and the current line is a dark bar even in the light theme.
+  fzf_colors = true,
   buffers = { cwd_only = true },
 })
+-- The folder part links to Comment, which in "morning" is pure blue: hard to
+-- read on its grey. Use a darker slate blue there (6.5:1 on the background).
+local function fzf_dir_color()
+  if vim.g.colors_name == "morning" then
+    vim.api.nvim_set_hl(0, "FzfLuaDirPart", { fg = "#2f4f7f" })
+  end
+end
+fzf_dir_color()
+vim.api.nvim_create_autocmd("ColorScheme", { group = augroup, callback = fzf_dir_color })
 fzf.register_ui_select() -- code actions and other vim.ui.select lists
 
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
