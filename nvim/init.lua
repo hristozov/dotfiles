@@ -516,6 +516,12 @@ vim.keymap.set("n", "<leader>mm", function()
   end
 end, { desc = "Pin minimap (toggle)" })
 
+-- dropbar.nvim: breadcrumbs in the winbar (file path, then the function/class/key
+-- nesting at the cursor), from the LSP's document symbols, or Tree-sitter where a
+-- parser exists. Click a part to list its siblings; <leader>; does the same by key.
+vim.pack.add({ "https://github.com/Bekaboo/dropbar.nvim" })
+vim.keymap.set("n", "<leader>;", function() require("dropbar.api").pick() end, { desc = "Breadcrumbs: pick" })
+
 -- LSP (built-in client; servers must be on PATH)
 vim.diagnostic.config({ virtual_text = true })
 
