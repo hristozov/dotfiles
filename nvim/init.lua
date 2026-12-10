@@ -606,6 +606,31 @@ vim.api.nvim_create_autocmd({ "FileType", "LspAttach", "BufWinEnter" }, {
   callback = function(args) configure_folds(args.buf) end,
 })
 
+-- While text is selected in charwise Visual mode (double-click, viw, v + moves),
+-- highlight its other occurrences in the window, like Sublime/VS Code. Literal,
+-- case-sensitive; single-line selections of 2+ characters only.
+vim.api.nvim_set_hl(0, "SelectionMatch", { link = "Search", default = true })
+local function clear_selection_matches()
+  if vim.w.selection_match then
+    pcall(vim.fn.matchdelete, vim.w.selection_match)
+    vim.w.selection_match = nil
+  end
+end
+local function highlight_selection_matches()
+  clear_selection_matches()
+  if vim.fn.mode() ~= "v" then return end
+  local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = "v" })
+  local text = lines[1]
+  if #lines ~= 1 or #text < 2 or not text:find("%S") then return end
+  vim.w.selection_match = vim.fn.matchadd("SelectionMatch", "\\C\\V" .. vim.fn.escape(text, "\\"), -1)
+end
+vim.api.nvim_create_autocmd({ "ModeChanged", "CursorMoved", "WinEnter" }, {
+  group = augroup,
+  callback = highlight_selection_matches,
+})
+-- Ctrl-w in Visual mode keeps the selection going in the next window.
+vim.api.nvim_create_autocmd("WinLeave", { group = augroup, callback = clear_selection_matches })
+
 -- Briefly highlight yanked text
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup,
