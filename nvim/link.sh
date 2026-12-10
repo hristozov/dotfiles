@@ -43,6 +43,7 @@ check_tool typescript-language-server "TypeScript/JavaScript navigation and comp
 check_tool tsserver "TypeScript/JavaScript language analysis" "npm install -g typescript typescript-language-server"
 check_tool pyright-langserver "Python navigation, diagnostics and completion" "npm install -g pyright"
 check_tool bash-language-server "shell script diagnostics and completion" "brew install bash-language-server"
+check_tool vscode-json-language-server "JSON breadcrumbs, folding and \$schema validation" "npm install -g vscode-langservers-extracted"
 check_tool shellcheck "shell script diagnostics" "brew install shellcheck"
 check_tool mmdc "Mermaid diagrams in markdown (snacks.image)" "npm install -g @mermaid-js/mermaid-cli"
 check_tool magick "images in markdown (snacks.image)" "brew install imagemagick"

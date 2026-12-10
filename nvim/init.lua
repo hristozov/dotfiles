@@ -579,6 +579,15 @@ vim.lsp.config("bashls", {
 })
 vim.lsp.enable("bashls")
 
+-- JSON (npm i -g vscode-langservers-extracted): key paths in the dropbar
+-- breadcrumbs, folding, and validation where the file declares a "$schema".
+vim.lsp.config("jsonls", {
+  cmd = { "vscode-json-language-server", "--stdio" },
+  filetypes = { "json", "jsonc" },
+  root_markers = { ".git" },
+})
+vim.lsp.enable("jsonls")
+
 vim.api.nvim_create_autocmd("LspAttach", {
   group = augroup,
   callback = function(args)
