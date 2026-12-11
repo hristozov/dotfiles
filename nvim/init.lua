@@ -89,7 +89,11 @@ opt.formatoptions:append("rn")
 opt.formatlistpat = [[^\s*\(\d\+[\]:.)}]\|[-*+]\)\s\+]]
 -- Project-local config: run .nvim.lua from the working directory and its
 -- parents, once approved with :trust. Kept out of git by ~/.gitignore.
-opt.exrc = true
+-- GUIs (VimR) run Neovim with --embed and pass on no keys until VimEnter, so
+-- the startup prompt for an untrusted file hung there; they get the
+-- prompt-free variant at the end of this file instead.
+local embedded = vim.list_contains(vim.v.argv, "--embed")
+opt.exrc = not embedded
 opt.undofile = true
 opt.mouse = "a"
 opt.clipboard = "unnamedplus"
@@ -242,7 +246,7 @@ require("snacks").setup({
   -- like VimR run Neovim with --embed and can't show them, but VimR started
   -- from Ghostty inherits TERM_PROGRAM=ghostty, so snacks tried anyway and
   -- left empty image windows over Mermaid blocks.
-  image = { enabled = not vim.list_contains(vim.v.argv, "--embed") },
+  image = { enabled = not embedded },
   input = { enabled = true },
   scratch = { ft = "markdown", filekey = { branch = false } }, -- per directory
 })
@@ -680,3 +684,41 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup,
   callback = function() vim.hl.on_yank() end,
 })
+
+-- 'exrc' in GUIs (see opt.exrc): load trusted project files like Neovim does,
+-- right after init.lua. Untrusted ones open in a split once the GUI is ready
+-- (and the session restored), so :trust can approve them; denied ones are skipped.
+if embedded then
+  local trust = {}
+  local ok, lines = pcall(io.lines, vim.fn.stdpath("state") .. "/trust")
+  for line in ok and lines or function() end do
+    local hash, file = line:match("^(%S+) (.+)$")
+    if hash then trust[file] = hash end
+  end
+  local untrusted = {}
+  for _, file in ipairs(vim.fs.find({ ".nvim.lua", ".nvimrc", ".exrc" }, { type = "file", upward = true, limit = math.huge })) do
+    local path = vim.uv.fs_realpath(file)
+    local f = path and io.open(path, "rb")
+    local contents = f and f:read("*a")
+    if f then f:close() end
+    if contents and trust[path] == vim.fn.sha256(contents) then
+      if vim.endswith(path, ".lua") then
+        assert(loadstring(contents, "@" .. path))()
+      else
+        vim.api.nvim_exec2(contents, {})
+      end
+    elseif contents and trust[path] ~= "!" then
+      table.insert(untrusted, path)
+    end
+  end
+  if #untrusted > 0 then
+    vim.api.nvim_create_autocmd("VimEnter", {
+      group = augroup,
+      once = true,
+      callback = vim.schedule_wrap(function()
+        for _, path in ipairs(untrusted) do vim.cmd.sview(vim.fn.fnameescape(path)) end
+        vim.notify("Untrusted project config: review it, then :trust (takes effect on restart); :trust ++deny stops asking", vim.log.levels.WARN)
+      end),
+    })
+  end
+end
