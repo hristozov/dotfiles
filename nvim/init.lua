@@ -214,9 +214,26 @@ if vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1 then
   vim.cmd("%argdelete | silent 0file") -- leave an empty buffer, not the directory
 end
 vim.o.sessionoptions = "blank,buffers,curdir,folds,help,tabpages,winpos,terminal,localoptions"
+-- An untrusted .nvim.lua (see 'exrc' above) prompts at startup; its "(v)iew"
+-- opens the file in a split, which the session restore then closed, so the
+-- following :trust approved a restored file instead. Reopen it after restoring.
+local exrc_viewed
+local function find_exrc_view()
+  exrc_viewed = nil
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_get_name(buf)
+    if vim.list_contains({ ".nvim.lua", ".nvimrc", ".exrc" }, vim.fs.basename(name)) then exrc_viewed = name end
+  end
+end
 require("auto-session").setup({
-  -- The tree isn't saved (auto-session closes non-file windows); reopen it
-  post_restore_cmds = { function() tree.toggle({ focus = false }) end },
+  pre_restore_cmds = { find_exrc_view },
+  post_restore_cmds = {
+    -- The tree isn't saved (auto-session closes non-file windows); reopen it
+    function() tree.toggle({ focus = false }) end,
+    function()
+      if exrc_viewed then vim.cmd.sview(vim.fn.fnameescape(exrc_viewed)) end
+    end,
+  },
   no_restore_cmds = { function() if vim.fn.argc() == 0 then tree.open() end end },
 })
 
