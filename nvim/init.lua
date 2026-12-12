@@ -300,6 +300,25 @@ fzf.register_ui_select() -- code actions and other vim.ui.select lists
 vim.keymap.set("n", "<leader><leader>", fzf.files, { desc = "Find files" })
 vim.keymap.set("n", "<leader>?", fzf.keymaps, { desc = "Search keymaps" })
 vim.keymap.set("n", "<leader>/", fzf.live_grep, { desc = "Search in files" })
+-- In the tree, <leader><leader> and <leader>/ work only in the folder under
+-- the cursor (a file's folder when on a file). For a search that's the same as
+-- typing "text -- dir/**".
+local function in_tree_folder(picker)
+  return function()
+    local node = require("nvim-tree.api").tree.get_node_under_cursor()
+    if not node or not node.absolute_path then return picker() end
+    local dir = node.type == "directory" and node.absolute_path or vim.fs.dirname(node.absolute_path)
+    picker({ cwd = dir })
+  end
+end
+vim.api.nvim_create_autocmd("FileType", {
+  group = augroup,
+  pattern = "NvimTree",
+  callback = function(ev)
+    vim.keymap.set("n", "<leader><leader>", in_tree_folder(fzf.files), { buffer = ev.buf, desc = "Find files in this folder" })
+    vim.keymap.set("n", "<leader>/", in_tree_folder(fzf.live_grep), { buffer = ev.buf, desc = "Search in this folder" })
+  end,
+})
 vim.keymap.set("x", "<leader>/", fzf.grep_visual, { desc = "Search selected text in files" })
 vim.keymap.set("n", "<leader>b", fzf.buffers, { desc = "Open buffers in this directory" })
 vim.keymap.set("n", "<leader>o", function() fzf.history({ cwd_only = true }) end, { desc = "Recent files in this directory" })
