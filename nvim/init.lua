@@ -265,10 +265,14 @@ vim.api.nvim_create_autocmd({ "QuitPre", "UILeave" }, {
 
 local fzf = require("fzf-lua")
 fzf.setup({
-  -- Deep monorepo paths were cut off before the file name, so show the file
-  -- name first and its folder after it, dimmed ("Foo.java  nl/forkbomb/x").
+  -- Deep monorepo paths were cut off before the file name. Keep the plain path
+  -- (folder dimmed, file name highlighted) so a pasted full path still
+  -- matches, and let fzf cut long lines from the left so the file name at
+  -- the end stays visible. path.filename_first fixed the cut-off too, but it
+  -- reorders the line ("lib.rs  a/b/src"), so "a/b/src/lib.rs" found nothing.
   -- winopts.path_shorten didn't help: fzf truncates long lines before it runs.
-  defaults = { formatter = "path.filename_first" },
+  defaults = { formatter = "path.dirname_first" },
+  fzf_opts = { ["--keep-right"] = true },
   -- The default window (80% wide, preview on the right taking 60% of it) left
   -- the list a third of the screen, too narrow for those folders. Use almost
   -- the whole screen and put the preview below, so the list gets full width.
